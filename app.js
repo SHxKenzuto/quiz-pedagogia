@@ -427,6 +427,26 @@
 
   // ---------- domande aperte: correzione automatica per concetti chiave ----------
   const OPEN_TOTAL = 10;
+  // Correttore AI (Cloudflare Worker -> Gemini). Vuoto = solo correzione a parole chiave.
+  const AI_URL = '';
+  const AI_TIMEOUT_MS = 20000;
+  async function gradeWithAI(q, answer) {
+    if (!AI_URL) throw new Error('no ai');
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+    try {
+      const res = await fetch(AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q.q, reference: q.a, answer }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error('ai ' + res.status);
+      const r = await res.json();
+      if (typeof r.score !== 'number') throw new Error('ai bad');
+      return r;
+    } finally { clearTimeout(t); }
+  }
   const OPEN_PASS = 0.4;   // >= 40% dei concetti chiave: risposta valida
   const OPEN_MID = 0.2;    // 20-40%: parziale
   const openMem = makeMemory('pedagogia-open-weights', 'pedagogia-open-pending');
@@ -526,23 +546,53 @@
     }
     const r = it.result;
     const pct = Math.round(r.score * 100);
-    const cls = r.score >= OPEN_PASS ? 'good' : r.score >= OPEN_MID ? 'mid' : 'bad';
+    const cls = r.cls;
     $('oLabel').className = 'oscore-label ' + cls;
     $('oLabel').textContent = cls === 'good' ? '✓ Corretta' : cls === 'mid' ? '~ Parziale' : '✕ Da rivedere';
     $('oMeter').className = 'meter-bar ' + cls;
     $('oMeter').style.width = pct + '%';
-    $('oPct').textContent = pct + '% dei concetti';
-    $('oModel').innerHTML = highlightModel(it.q.a, r.concepts);
-    const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
-    $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';
+    $('oPct').textContent = r.ai ? pct + '/100' : pct + '% dei concetti';
+    $('oFeedback').hidden = !r.feedback;
+    $('oFeedback').textContent = r.feedback || '';
+    $('oSource').textContent = r.ai ? '✨ Corretta da Gemini' : (r.skipped ? '' : '⚡ Correzione rapida a parole chiave' + (AI_URL ? ' (Gemini non disponibile ora)' : ''));
+    if (r.ai) {
+      $('oModelHint').textContent = '';
+      $('oModel').textContent = it.q.a;
+      $('oMissing').textContent = r.missing.length ? 'Da aggiungere o correggere: ' + r.missing.join(' · ') : 'Non manca niente di importante! ✨';
+    } else {
+      $('oModelHint').textContent = '(in verde i concetti che hai centrato)';
+      $('oModel').innerHTML = highlightModel(it.q.a, r.concepts);
+      const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
+      $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';
+    }
   }
-  function checkOpen(skip) {
+  async function checkOpen(skip) {
     const it = ostate.items[ostate.cur];
+    const session = ostate;
     it.answer = skip ? '' : $('oAnswer').value.trim();
-    it.result = gradeOpen(it.q.a, it.answer);
-    const ok = it.result.score >= OPEN_PASS;
+    let result;
+    if (!skip && AI_URL) {
+      $('oSubmit').disabled = true; $('oSkip').disabled = true;
+      $('oSubmit').textContent = 'Mochi sta correggendo…';
+      mood($('mascotOpen'), 'think');
+      $('oBubble').textContent = 'Fammi leggere con calma… ♡';
+      try {
+        const r = await gradeWithAI(it.q, it.answer);
+        const cls = r.verdict === 'corretta' ? 'good' : r.verdict === 'parziale' ? 'mid' : 'bad';
+        result = { ai: true, score: r.score / 100, cls, feedback: r.feedback, missing: r.missing || [] };
+      } catch { /* si passa alla correzione a parole chiave */ }
+      $('oSubmit').disabled = false; $('oSkip').disabled = false;
+      $('oSubmit').textContent = 'Correggi ✨';
+      if (ostate !== session) return; // è uscita nel frattempo
+    }
+    if (!result) {
+      const g = gradeOpen(it.q.a, it.answer);
+      result = { ...g, ai: false, skipped: skip, cls: g.score >= OPEN_PASS ? 'good' : g.score >= OPEN_MID ? 'mid' : 'bad' };
+    }
+    it.result = result;
+    const ok = result.cls === 'good';
     openMem.record(it.q.id, ok);
-    const cls = ok ? 'good' : it.result.score >= OPEN_MID ? 'mid' : 'bad';
+    const cls = result.cls;
     mood($('mascotOpen'), ok ? 'happy' : cls === 'mid' ? 'think' : 'sad');
     $('oBubble').textContent = pick(OMSG[cls]);
     renderOpen();
@@ -553,22 +603,22 @@
   }
   function finishOpen() {
     const n = ostate.items.length;
-    const good = ostate.items.filter((x) => x.result && x.result.score >= OPEN_PASS).length;
+    const good = ostate.items.filter((x) => x.result && x.result.cls === 'good').length;
     const passed = good >= Math.ceil(n * 0.6);
     $('oVerdict').className = 'verdict ' + (passed ? 'pass' : 'fail');
     $('oVerdictLabel').textContent = passed ? '👑 Ottimo lavoro! 👑' : 'Continuiamo a ripassare ♡';
     $('mascotOpenResult').dataset.mood = passed ? 'cheer' : 'sad';
     $('oScoreNum').textContent = good;
     document.querySelector('#oVerdict .of').textContent = '/' + n;
-    $('oVerdictNote').textContent = `Risposte con abbastanza concetti chiave: ${good} su ${n}.`;
+    $('oVerdictNote').textContent = `Risposte corrette: ${good} su ${n}.`;
     const box = $('oReview');
     box.innerHTML = '';
-    ostate.items.filter((x) => x.result.score < OPEN_PASS).forEach((x) => {
+    ostate.items.filter((x) => x.result.cls !== 'good').forEach((x) => {
       const d = document.createElement('div');
       d.className = 'rv bad';
       const q = document.createElement('p');
       q.className = 'rv-q';
-      q.innerHTML = `<small>Lez. ${x.q.l} · ${Math.round(x.result.score * 100)}%</small>`;
+      q.innerHTML = `<small>Lez. ${x.q.l} · ${Math.round(x.result.score * 100)}${x.result.ai ? '/100' : '%'}</small>`;
       q.appendChild(document.createTextNode(x.q.q));
       const m = document.createElement('p');
       m.className = 'rv-model';

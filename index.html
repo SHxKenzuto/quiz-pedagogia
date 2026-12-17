@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <div class="sky" aria-hidden="true">
@@ -146,9 +146,11 @@
             <div class="meter"><div class="meter-bar" id="oMeter"></div></div>
             <span class="oscore-pct" id="oPct"></span>
           </div>
-          <p class="omodel-title">Risposta di riferimento <span class="muted">(in verde i concetti che hai centrato)</span></p>
+          <p class="ofeedback" id="oFeedback" hidden></p>
+          <p class="omodel-title">Risposta di riferimento <span class="muted" id="oModelHint"></span></p>
           <p class="omodel" id="oModel"></p>
           <p class="omissing" id="oMissing"></p>
+          <p class="osource" id="oSource"></p>
         </div>
       </article>
       <div class="nav-row">
@@ -273,8 +275,8 @@
     </svg>
   </template>
 
-  <script src="questions.js?v=11"></script>
-  <script src="open-questions.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="questions.js?v=12"></script>
+  <script src="open-questions.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

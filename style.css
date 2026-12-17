@@ -178,6 +178,8 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .meter-bar.mid { background: var(--gold); }
 .meter-bar.bad { background: var(--ko); }
 .oscore-pct { font-family: var(--round); font-weight: 600; }
+.ofeedback { margin: 12px 0 0; padding: 10px 14px; border-radius: 16px; background: var(--lilac-soft); color: #5b3fb8; font-weight: 700; }
+.osource { margin: 10px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); text-align: right; }
 .omodel-title { font-weight: 800; margin: 14px 0 6px; }
 .omodel { margin: 0; padding: 12px 14px; background: #fff; border: 2px dashed var(--line); border-radius: 16px; font-weight: 600; }
 .omodel .hit { background: var(--ok-bg); color: #1f7a4d; border-radius: 6px; padding: 0 3px; }
