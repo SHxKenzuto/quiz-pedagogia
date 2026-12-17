@@ -1,9 +1,9 @@
 (() => {
   'use strict';
 
-  const TOTAL = 25;
+  const TOTAL = 26;     // 24 crocette + 2 aperte
   const PASS = 18;      // voto minimo in trentesimi
-  const MAX_VOTE = 30;  // ogni risposta giusta vale 30/25 = 1,2 punti
+  const MAX_VOTE = 30;  // aperte 0-2 punti ciascuna, le 24 crocette si dividono gli altri 26 punti
   const fmtVote = (v) => (Math.round(v * 10) / 10).toLocaleString('it-IT');
   const EXAM_SECONDS = 2 * 60 * 60; // 2 ore (tempo esteso DSA)
   const LETTERS = ['A', 'B', 'C', 'D'];
@@ -181,9 +181,9 @@
   }
 
   // ---------- session ----------
-  // Ogni quiz: 25 domande, di cui OPEN_MIN..OPEN_MAX aperte (in fondo). Totale sempre 30:
+  // Ogni quiz: 26 domande, di cui OPEN_MIN..OPEN_MAX aperte (in fondo). Totale sempre 30:
   // ogni aperta vale da 0 a 2 punti, le chiuse si dividono i punti rimanenti.
-  const OPEN_MIN = 3, OPEN_MAX = 5, OPEN_POINTS = 2;
+  const OPEN_MIN = 2, OPEN_MAX = 2, OPEN_POINTS = 2;
   function buildItem(q) {
     const idx = [0, 1, 2, 3];
     const order = q.o.some((o) => FIXED_ORDER.test(o)) ? idx : shuffle(idx);
@@ -457,7 +457,7 @@
     const closedItems = state.items.filter((x) => x.kind === 'c');
     const openItems = state.items.filter((x) => x.kind === 'o');
     const correct = closedItems.filter((x) => x.answer === x.q.c).length;
-    const blank = state.items.filter((x) => !isAnswered(x)).length;
+    const blank = state.items.filter((x) => (x.kind === 'o' ? !x.answer.trim() : x.answer === null)).length;
     const openPts = openItems.reduce((s, x) => s + openPoints(x.result, P.open), 0);
     const vote = Math.min(MAX_VOTE, correct * P.closed + openPts);
     const voteR = Math.round(vote * 10) / 10;
