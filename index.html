@@ -5,19 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Quiz · Storia della Pedagogia</title>
   <meta name="description" content="Simulazione d'esame a risposta multipla: 25 domande, soglia 18.">
+  <meta name="theme-color" content="#ffd6e7">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎀</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="sky" aria-hidden="true">
+    <span class="float f1">♡</span><span class="float f2">✦</span><span class="float f3">☁</span>
+    <span class="float f4">♡</span><span class="float f5">✧</span><span class="float f6">☁</span>
+  </div>
+
   <header class="topbar">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">P</span>
+      <span class="brand-mark" aria-hidden="true">🎀</span>
       <div>
         <div class="brand-title">Storia della Pedagogia</div>
-        <div class="brand-sub">Simulazione d'esame</div>
+        <div class="brand-sub">il quiz con Mochi ♡</div>
       </div>
     </div>
     <div class="topbar-right" id="topbarRight" hidden>
-      <div class="timer" id="timer" aria-live="off">30:00</div>
+      <div class="timer" id="timer" aria-live="off">2:00:00</div>
       <button class="btn btn-ghost btn-sm" id="quitBtn">Esci</button>
     </div>
   </header>
@@ -26,26 +36,31 @@
     <!-- HOME -->
     <section class="screen" id="home">
       <div class="hero">
-        <p class="eyebrow">285 domande · 95 lezioni</p>
-        <h1>Allenati come all'esame</h1>
-        <p class="lead">25 domande estratte a caso, quattro risposte ciascuna. Per superare la prova servono almeno <strong>18 risposte corrette</strong>.</p>
+        <div class="hero-mascot mascot-slot" data-mood="happy" id="mascotHome"></div>
+        <div class="hero-text">
+          <p class="eyebrow">✿ 285 domande · 95 lezioni ✿</p>
+          <h1>Ciao principessa!</h1>
+          <p class="lead">Io sono <strong>Mochi</strong> e oggi ripassiamo insieme ♡<br>Ti faccio 25 domandine: con <strong>18 risposte giuste</strong> l'esame è tuo!</p>
+        </div>
       </div>
 
       <div class="modes">
-        <button class="mode-card" data-mode="exam">
+        <button class="mode-card mode-exam" data-mode="exam">
+          <span class="mode-emoji" aria-hidden="true">👑</span>
           <span class="mode-tag">Esame</span>
-          <span class="mode-title">Simulazione</span>
-          <span class="mode-desc">30 minuti di tempo. Puoi cambiare le risposte e scopri l'esito solo alla consegna.</span>
+          <span class="mode-title">Prova da regina</span>
+          <span class="mode-desc">2 ore con tutta la calma del mondo. Scopri il risultato solo alla fine!</span>
         </button>
-        <button class="mode-card" data-mode="train">
-          <span class="mode-tag tag-alt">Allenamento</span>
-          <span class="mode-title">Con correzione immediata</span>
-          <span class="mode-desc">Nessun limite di tempo. Vedi subito se la risposta è giusta e qual è quella corretta.</span>
+        <button class="mode-card mode-train" data-mode="train">
+          <span class="mode-emoji" aria-hidden="true">🌸</span>
+          <span class="mode-tag">Allenamento</span>
+          <span class="mode-title">Ripasso coccoloso</span>
+          <span class="mode-desc">Niente fretta: Mochi ti dice subito se hai indovinato.</span>
         </button>
       </div>
 
       <details class="filters">
-        <summary>Scegli le lezioni <span id="rangeLabel" class="muted">(tutte)</span></summary>
+        <summary>🎀 Scegli le lezioni <span id="rangeLabel" class="muted">(tutte)</span></summary>
         <div class="range-row">
           <label>Dalla lezione <input type="number" id="fromLez" min="2" max="95" value="2"></label>
           <label>alla lezione <input type="number" id="toLez" min="2" max="95" value="95"></label>
@@ -58,7 +73,12 @@
 
     <!-- QUIZ -->
     <section class="screen" id="quiz" hidden>
-      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="progressBar"><span class="progress-heart">♡</span></div></div>
+
+      <div class="buddy">
+        <div class="buddy-mascot mascot-slot" data-mood="think" id="mascotQuiz"></div>
+        <p class="bubble" id="bubble">Pensaci con calma ♡</p>
+      </div>
 
       <article class="qcard">
         <div class="qmeta">
@@ -71,45 +91,46 @@
       </article>
 
       <div class="nav-row">
-        <button class="btn btn-ghost" id="prevBtn">← Precedente</button>
-        <button class="btn btn-ghost" id="nextBtn">Successiva →</button>
+        <button class="btn btn-ghost" id="prevBtn">← Indietro</button>
+        <button class="btn btn-ghost" id="nextBtn">Avanti →</button>
       </div>
 
       <div class="grid-wrap">
         <div class="grid-head">
-          <span>Scheda risposte</span>
+          <span>✿ Le tue risposte</span>
           <span class="muted" id="answeredCount">0/25 risposte</span>
         </div>
         <div class="qgrid" id="qgrid"></div>
       </div>
 
       <div class="submit-row">
-        <button class="btn btn-primary" id="submitBtn">Consegna</button>
+        <button class="btn btn-primary" id="submitBtn">Consegna ♡</button>
       </div>
     </section>
 
     <!-- RESULT -->
     <section class="screen" id="result" hidden>
       <div class="verdict" id="verdict">
+        <div class="verdict-mascot mascot-slot" data-mood="happy" id="mascotResult"></div>
         <p class="verdict-label" id="verdictLabel"></p>
         <p class="verdict-score"><span id="scoreNum">0</span><span class="of">/25</span></p>
         <p class="verdict-note" id="verdictNote"></p>
         <div class="verdict-stats">
-          <div><strong id="stCorrect">0</strong><span>corrette</span></div>
+          <div><strong id="stCorrect">0</strong><span>giuste</span></div>
           <div><strong id="stWrong">0</strong><span>sbagliate</span></div>
-          <div><strong id="stBlank">0</strong><span>non date</span></div>
+          <div><strong id="stBlank">0</strong><span>saltate</span></div>
           <div><strong id="stTime">—</strong><span>tempo</span></div>
         </div>
         <div class="verdict-actions">
-          <button class="btn btn-primary" id="againBtn">Nuova prova</button>
+          <button class="btn btn-primary" id="againBtn">Riproviamo ✨</button>
           <button class="btn btn-ghost" id="retryWrongBtn">Ripassa gli errori</button>
           <button class="btn btn-ghost" id="homeBtn">Home</button>
         </div>
       </div>
 
       <div class="review-head">
-        <h3>Revisione</h3>
-        <label class="toggle"><input type="checkbox" id="onlyWrong" checked> Solo errori e non date</label>
+        <h3>Rivediamole insieme</h3>
+        <label class="toggle"><input type="checkbox" id="onlyWrong" checked> Solo errori e saltate</label>
       </div>
       <div class="review" id="review"></div>
     </section>
@@ -117,15 +138,74 @@
 
   <dialog id="confirmDlg">
     <form method="dialog">
+      <div class="dlg-mascot mascot-slot" data-mood="think"></div>
       <p id="confirmText"></p>
       <div class="dlg-actions">
         <button class="btn btn-ghost" value="no">Annulla</button>
-        <button class="btn btn-primary" value="yes">Conferma</button>
+        <button class="btn btn-primary" value="yes">Sì, vai!</button>
       </div>
     </form>
   </dialog>
 
-  <footer class="foot">Domande tratte dal set eCampus di Storia della Pedagogia · strumento di ripasso non ufficiale</footer>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+
+  <footer class="foot">fatto con ♡ per ripassare · domande dal set eCampus di Storia della Pedagogia</footer>
+
+  <!-- Mochi: mascotte originale (micina-nuvola con coroncina) -->
+  <template id="mochiTpl">
+    <svg class="mochi" viewBox="0 0 120 120" role="img" aria-label="Mochi, la mascotte">
+      <g class="mochi-body">
+        <!-- ears -->
+        <path d="M26 50 Q16 10 50 31 Z" fill="#fff8fb" stroke="#f3a3c4" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M94 50 Q104 10 70 31 Z" fill="#fff8fb" stroke="#f3a3c4" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M31 43 Q26 21 44 33 Z" fill="#ffc4dc"/>
+        <path d="M89 43 Q94 21 76 33 Z" fill="#ffc4dc"/>
+        <!-- cloud body -->
+        <path d="M20 74 C12 70 12 56 24 54 C24 36 46 28 60 32 C74 28 96 36 96 54 C108 56 108 70 100 74 C104 92 84 102 60 101 C36 102 16 92 20 74 Z"
+              fill="#fff8fb" stroke="#f3a3c4" stroke-width="3" stroke-linejoin="round"/>
+        <!-- crown -->
+        <g transform="translate(60 27)">
+          <path d="M-14 4 L-14 -8 L-7 -2 L0 -12 L7 -2 L14 -8 L14 4 Z" fill="#ffd86b" stroke="#e9a93b" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="0" cy="-1" r="2.6" fill="#ff7eb3"/>
+          <circle cx="-14" cy="-8" r="1.8" fill="#ffd86b" stroke="#e9a93b" stroke-width="1"/>
+          <circle cx="14" cy="-8" r="1.8" fill="#ffd86b" stroke="#e9a93b" stroke-width="1"/>
+          <circle cx="0" cy="-12" r="1.8" fill="#ffd86b" stroke="#e9a93b" stroke-width="1"/>
+        </g>
+        <!-- blush -->
+        <ellipse cx="38" cy="78" rx="7" ry="4" fill="#ffadc9" opacity=".75"/>
+        <ellipse cx="82" cy="78" rx="7" ry="4" fill="#ffadc9" opacity=".75"/>
+        <!-- eyes -->
+        <g class="eyes eyes-open">
+          <circle cx="46" cy="68" r="5" fill="#4a3346"/><circle cx="74" cy="68" r="5" fill="#4a3346"/>
+          <circle cx="47.8" cy="66.2" r="1.8" fill="#fff"/><circle cx="75.8" cy="66.2" r="1.8" fill="#fff"/>
+        </g>
+        <g class="eyes eyes-happy" fill="none" stroke="#4a3346" stroke-width="3" stroke-linecap="round">
+          <path d="M40 70 Q46 62 52 70"/><path d="M68 70 Q74 62 80 70"/>
+        </g>
+        <g class="eyes eyes-sad">
+          <circle cx="46" cy="69" r="5" fill="#4a3346"/><circle cx="74" cy="69" r="5" fill="#4a3346"/>
+          <circle cx="47.8" cy="67.2" r="1.8" fill="#fff"/><circle cx="75.8" cy="67.2" r="1.8" fill="#fff"/>
+          <path d="M39 62 L50 58" stroke="#4a3346" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M81 62 L70 58" stroke="#4a3346" stroke-width="2.4" stroke-linecap="round"/>
+          <path class="tear" d="M82 74 Q85 80 82 83 Q79 80 82 74 Z" fill="#9fd4ff"/>
+        </g>
+        <!-- mouths -->
+        <path class="mouth mouth-w" d="M54 79 Q57 83 60 79 Q63 83 66 79" fill="none" stroke="#4a3346" stroke-width="2.4" stroke-linecap="round"/>
+        <path class="mouth mouth-open" d="M54 78 Q60 88 66 78 Z" fill="#ff7e9f" stroke="#4a3346" stroke-width="2.2" stroke-linejoin="round"/>
+        <path class="mouth mouth-sad" d="M55 83 Q60 78 65 83" fill="none" stroke="#4a3346" stroke-width="2.4" stroke-linecap="round"/>
+        <!-- tiny bow on ear -->
+        <g transform="translate(88 40) rotate(20)">
+          <path d="M0 0 L-8 -5 L-8 5 Z M0 0 L8 -5 L8 5 Z" fill="#ff8fbd" stroke="#e8659c" stroke-width="1.4" stroke-linejoin="round"/>
+          <circle r="2.4" fill="#e8659c"/>
+        </g>
+      </g>
+      <g class="sparkles" fill="#ffcf4d">
+        <path d="M12 30 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z"/>
+        <path d="M106 22 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z"/>
+        <path d="M108 96 l1.5 4 4 1.5 -4 1.5 -1.5 4 -1.5 -4 -4 -1.5 4 -1.5z" fill="#ff9cc6"/>
+      </g>
+    </svg>
+  </template>
 
   <script src="questions.js"></script>
   <script src="app.js"></script>

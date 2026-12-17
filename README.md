@@ -4,7 +4,7 @@ Web app statica per allenarsi all'esame di Storia della Pedagogia (set domande e
 
 - 285 domande chiuse a risposta multipla (4 opzioni), estratte dai PDF del corso
 - Ogni prova: **25 domande** casuali, **superata con almeno 18 corrette**
-- Modalità **Esame** (30 minuti, esito alla consegna) e **Allenamento** (correzione immediata)
+- Modalità **Esame** (2 ore, tempo esteso DSA, esito alla consegna) e **Allenamento** (correzione immediata)
 - Filtro per intervallo di lezioni, revisione degli errori, storico delle ultime prove (salvato nel browser)
 - Tastiera: `1-4` / `A-D` per rispondere, frecce per spostarsi
 

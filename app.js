@@ -3,7 +3,7 @@
 
   const TOTAL = 25;
   const PASS = 18;
-  const EXAM_SECONDS = 30 * 60;
+  const EXAM_SECONDS = 2 * 60 * 60; // 2 ore (tempo esteso DSA)
   const LETTERS = ['A', 'B', 'C', 'D'];
   const HIST_KEY = 'pedagogia-quiz-history';
   // Options referring to the others ("nessuna delle precedenti", "tutte le risposte"...) keep their original order.
@@ -26,7 +26,45 @@
   }
   function fmtTime(s) {
     s = Math.max(0, Math.round(s));
-    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    const mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
+    return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+  // ---------- Mochi ----------
+  const MSG = {
+    think: ['Pensaci con calma ♡', 'Tu ce la fai, lo so! ✨', 'Respira, leggi bene ♡', 'Una alla volta, principessa', 'Mochi fa il tifo per te!'],
+    picked: ['Ok, segnata! ♡', 'Scelta fatta ✨', 'Avanti così!', 'Brava, continua ♡'],
+    good: ['Esatto!! Sei un genio ✨', 'Yaaay, giusta! ♡', 'Bravissima principessa! 👑', 'Perfetta come sempre ✨', 'Mochi è fiero di te! ♡'],
+    bad: ['Oh no… ma non importa ♡', 'Quasi! La prossima è tua ✨', 'Coraggio, si impara così ♡', 'Uffi! Guarda quella verde ♡'],
+  };
+  function mountMochi() {
+    const tpl = document.getElementById('mochiTpl');
+    document.querySelectorAll('.mascot-slot').forEach((el) => {
+      if (!el.firstChild) el.appendChild(tpl.content.cloneNode(true));
+    });
+  }
+  function mood(el, m, text) {
+    el.dataset.mood = m;
+    el.classList.remove('bounce'); void el.offsetWidth; el.classList.add('bounce');
+    if (text) $('bubble').textContent = text;
+  }
+  function confetti() {
+    const box = $('confetti');
+    const bits = ['♡', '✦', '🎀', '✿', '♡', '⭐', '🌸', '♡'];
+    const colors = ['#ff8fbd', '#f0609c', '#c9b6ff', '#7cc6f7', '#ffcf5c'];
+    for (let i = 0; i < 70; i++) {
+      const s = document.createElement('span');
+      s.textContent = pick(bits);
+      s.style.left = Math.random() * 100 + 'vw';
+      s.style.color = pick(colors);
+      s.style.fontSize = 16 + Math.random() * 22 + 'px';
+      s.style.animationDuration = 2.6 + Math.random() * 2.4 + 's';
+      s.style.animationDelay = Math.random() * 1.2 + 's';
+      box.appendChild(s);
+    }
+    setTimeout(() => (box.innerHTML = ''), 6500);
   }
   function show(name) {
     Object.entries(screens).forEach(([k, el]) => (el.hidden = k !== name));
@@ -109,7 +147,7 @@
     const elapsed = (Date.now() - state.startedAt) / 1000;
     state.remaining = EXAM_SECONDS - elapsed;
     $('timer').textContent = fmtTime(state.remaining);
-    $('timer').classList.toggle('warn', state.remaining <= 120);
+    $('timer').classList.toggle('warn', state.remaining <= 300);
     if (state.remaining <= 0) finish(true);
   }
 
@@ -161,11 +199,12 @@
       const ok = it.answer === it.q.c;
       fb.hidden = false;
       fb.className = 'feedback ' + (ok ? 'ok' : 'ko');
-      fb.textContent = ok ? 'Risposta corretta.' : 'Risposta errata: la corretta è evidenziata in verde.';
+      fb.textContent = ok ? '✓ Risposta giusta!' : '✕ Ops! Quella giusta è in verde ♡';
     } else {
       fb.hidden = true;
     }
 
+    if (!locked && it.answer === null) mood($('mascotQuiz'), 'think', pick(MSG.think));
     $('prevBtn').disabled = state.cur === 0;
     $('nextBtn').disabled = state.cur === n - 1;
 
@@ -189,8 +228,14 @@
     if (state.mode === 'train' && it.answer !== null) return;
     it.answer = origIdx;
     render();
+    if (state.mode === 'train') {
+      const ok = origIdx === it.q.c;
+      mood($('mascotQuiz'), ok ? 'happy' : 'sad', pick(ok ? MSG.good : MSG.bad));
+    } else {
+      mood($('mascotQuiz'), 'happy', pick(MSG.picked));
+    }
     if (state.mode === 'exam' && state.cur < state.items.length - 1) {
-      setTimeout(() => { if (state && !state.done) go(state.cur + 1); }, 220);
+      setTimeout(() => { if (state && !state.done) go(state.cur + 1); }, 450);
     }
   }
 
@@ -204,8 +249,8 @@
   async function submit() {
     const blanks = state.items.filter((x) => x.answer === null).length;
     const msg = blanks
-      ? `Hai ancora ${blanks} domand${blanks === 1 ? 'a' : 'e'} senza risposta, che conteranno come errori. Consegnare comunque?`
-      : 'Confermi la consegna?';
+      ? `Hai ancora ${blanks} domand${blanks === 1 ? 'a' : 'e'} senza risposta: conteranno come errori. Consegno lo stesso?`
+      : 'Hai risposto a tutto! Consegniamo? ✨';
     if (await confirmBox(msg)) finish(false);
   }
 
@@ -224,12 +269,15 @@
 
     const v = $('verdict');
     v.className = 'verdict ' + (passed ? 'pass' : 'fail');
-    $('verdictLabel').textContent = passed ? 'Superato' : 'Non superato';
+    $('verdictLabel').textContent = passed ? '👑 Superato! 👑' : 'Non ancora… ♡';
+    $('mascotResult').dataset.mood = passed ? 'cheer' : 'sad';
     $('scoreNum').textContent = correct;
     document.querySelector('.verdict-score .of').textContent = '/' + n;
-    const need = passed ? '' : ` Ti mancano ${threshold - correct} rispost${threshold - correct === 1 ? 'a' : 'e'} corrett${threshold - correct === 1 ? 'a' : 'e'}.`;
-    $('verdictNote').textContent =
-      (timeout ? 'Tempo scaduto. ' : '') + `Soglia: ${threshold} su ${n}.` + need;
+    const miss = threshold - correct;
+    const note = passed
+      ? (correct === n ? 'Tutte giuste!! Sei una vera principessa della pedagogia ✨' : `Ne servivano ${threshold}: sei stata bravissima! ✨`)
+      : `Ne servivano ${threshold}, te ne mancano solo ${miss}. Mochi crede in te ♡`;
+    $('verdictNote').textContent = (timeout ? 'Tempo scaduto! ' : '') + note;
     $('stCorrect').textContent = correct;
     $('stWrong').textContent = wrong;
     $('stBlank').textContent = blank;
@@ -243,6 +291,7 @@
     }
     renderReview();
     show('result');
+    if (passed) confetti();
   }
 
   function renderReview() {
@@ -272,7 +321,7 @@
       box.appendChild(d);
     });
     if (!box.children.length) {
-      box.innerHTML = '<p class="muted">Nessun errore: tutte le risposte sono corrette.</p>';
+      box.innerHTML = '<p class="muted">Nessun errore, tutte giuste! ✨♡</p>';
     }
   }
 
@@ -284,9 +333,9 @@
       const d = new Date(r.d);
       const when = d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) + ' ' +
         d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-      return `<span class="hist-item"><b class="${r.p ? 'pass' : 'fail'}">${r.s}/25</b> · ${r.m === 'exam' ? 'Esame' : 'Allen.'} · ${when}</span>`;
+      return `<span class="hist-item">${r.p ? '👑' : '🌸'} <b class="${r.p ? 'pass' : 'fail'}">${r.s}/25</b> · ${r.m === 'exam' ? 'Esame' : 'Allen.'} · ${when}</span>`;
     }).join('');
-    box.innerHTML = `<h3>Ultime prove</h3><div class="hist-list">${items}</div>`;
+    box.innerHTML = `<h3>♡ Le tue ultime prove</h3><div class="hist-list">${items}</div>`;
   }
 
   // ---------- events ----------
@@ -296,7 +345,7 @@
   $('nextBtn').addEventListener('click', () => go(state.cur + 1));
   $('submitBtn').addEventListener('click', submit);
   $('quitBtn').addEventListener('click', async () => {
-    if (await confirmBox('Vuoi abbandonare la prova? Le risposte date andranno perse.')) {
+    if (await confirmBox('Vuoi davvero uscire? Le risposte date andranno perse 🥺')) {
       clearInterval(timerId);
       state = null;
       renderHistory();
@@ -327,6 +376,7 @@
     if (state && !state.done && state.items.some((x) => x.answer !== null)) e.preventDefault();
   });
 
+  mountMochi();
   updatePoolInfo();
   renderHistory();
 })();
