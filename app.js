@@ -2,7 +2,9 @@
   'use strict';
 
   const TOTAL = 25;
-  const PASS = 18;
+  const PASS = 18;      // voto minimo in trentesimi
+  const MAX_VOTE = 30;  // ogni risposta giusta vale 30/25 = 1,2 punti
+  const fmtVote = (v) => (Math.round(v * 10) / 10).toLocaleString('it-IT');
   const EXAM_SECONDS = 2 * 60 * 60; // 2 ore (tempo esteso DSA)
   const LETTERS = ['A', 'B', 'C', 'D'];
   const HIST_KEY = 'pedagogia-quiz-history';
@@ -264,19 +266,20 @@
     const wrong = n - correct - blank;
     const elapsed = Math.min((Date.now() - state.startedAt) / 1000, state.mode === 'exam' ? EXAM_SECONDS : Infinity);
     const full = n === TOTAL;
-    const threshold = full ? PASS : Math.ceil((PASS / TOTAL) * n);
+    const vote = (correct / n) * MAX_VOTE;
+    const threshold = Math.ceil((PASS / MAX_VOTE) * n - 1e-9); // 15 su 25
     const passed = correct >= threshold;
 
     const v = $('verdict');
     v.className = 'verdict ' + (passed ? 'pass' : 'fail');
     $('verdictLabel').textContent = passed ? '👑 Superato! 👑' : 'Non ancora… ♡';
     $('mascotResult').dataset.mood = passed ? 'cheer' : 'sad';
-    $('scoreNum').textContent = correct;
-    document.querySelector('.verdict-score .of').textContent = '/' + n;
+    $('scoreNum').textContent = fmtVote(vote);
+    document.querySelector('.verdict-score .of').textContent = '/30';
     const miss = threshold - correct;
     const note = passed
-      ? (correct === n ? 'Tutte giuste!! Sei una vera principessa della pedagogia ✨' : `Ne servivano ${threshold}: sei stata bravissima! ✨`)
-      : `Ne servivano ${threshold}, te ne mancano solo ${miss}. Mochi crede in te ♡`;
+      ? (correct === n ? `${correct} giuste su ${n}: tutte!! Sei una vera principessa della pedagogia ✨` : `${correct} giuste su ${n}, ne servivano ${threshold}: sei stata bravissima! ✨`)
+      : `${correct} giuste su ${n}: ne servivano ${threshold} per il 18, te ne manca${miss === 1 ? '' : 'no'} solo ${miss}. Mochi crede in te ♡`;
     $('verdictNote').textContent = (timeout ? 'Tempo scaduto! ' : '') + note;
     $('stCorrect').textContent = correct;
     $('stWrong').textContent = wrong;
@@ -286,7 +289,7 @@
 
     if (full && !state.review) {
       const h = storageGet();
-      h.unshift({ d: Date.now(), s: correct, p: passed, m: state.mode });
+      h.unshift({ d: Date.now(), s: correct, v: Math.round(vote * 10) / 10, p: passed, m: state.mode });
       storageSet(h.slice(0, 12));
     }
     renderReview();
@@ -333,7 +336,7 @@
       const d = new Date(r.d);
       const when = d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short' }) + ' ' +
         d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-      return `<span class="hist-item">${r.p ? '👑' : '🌸'} <b class="${r.p ? 'pass' : 'fail'}">${r.s}/25</b> · ${r.m === 'exam' ? 'Esame' : 'Allen.'} · ${when}</span>`;
+      return `<span class="hist-item">${r.p ? '👑' : '🌸'} <b class="${r.p ? 'pass' : 'fail'}">${fmtVote(r.v != null ? r.v : (r.s / TOTAL) * MAX_VOTE)}/30</b> · ${r.m === 'exam' ? 'Esame' : 'Allen.'} · ${when}</span>`;
     }).join('');
     box.innerHTML = `<h3>♡ Le tue ultime prove</h3><div class="hist-list">${items}</div>`;
   }
