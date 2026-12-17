@@ -1,6 +1,8 @@
 (() => {
   'use strict';
 
+  // versione dei file (il ?v= dello script), usata anche per i dati caricati dopo
+  const ASSET_V = (document.currentScript && new URL(document.currentScript.src).searchParams.get('v')) || '1';
   const TOTAL = 26;     // 24 crocette + 2 aperte
   const PASS = 18;      // voto minimo in trentesimi
   const MAX_VOTE = 30;  // aperte 0-2 punti ciascuna, le 24 crocette si dividono gli altri 26 punti
@@ -355,7 +357,7 @@
         fb.className = 'feedback ' + (ok ? 'ok' : 'ko');
         fb.textContent = ok ? '✓ Risposta giusta!' : '✕ Ops! Quella giusta è in verde ♡';
         if (!ok) {
-          const ex = explainWidget(it.q.q, it.q.o[it.q.c], it.answer === null ? '' : it.q.o[it.answer]);
+          const ex = explainWidget(it.q.q, it.q.o[it.q.c], it.answer === null ? '' : it.q.o[it.answer], { id: it.q.id, chosenIdx: it.answer });
           fb.classList.add('with-explain');
           fb.appendChild(ex.btn);
           $('explainSlot').appendChild(ex.box);
@@ -538,7 +540,7 @@
         right.textContent = '✓ ' + x.q.o[x.q.c];
         d.appendChild(right);
         if (!ok) {
-          const ex = explainWidget(x.q.q, x.q.o[x.q.c], x.answer === null ? '' : x.q.o[x.answer]);
+          const ex = explainWidget(x.q.q, x.q.o[x.q.c], x.answer === null ? '' : x.q.o[x.answer], { id: x.q.id, chosenIdx: x.answer });
           right.classList.add('with-explain');
           right.appendChild(ex.btn);
           d.appendChild(ex.box);
@@ -624,7 +626,8 @@
     keys.slice(0, Math.max(0, keys.length - EXPLAIN_MAX)).forEach((k) => delete explainCache[k]);
     try { localStorage.setItem(EXPLAIN_KEY, JSON.stringify(explainCache)); } catch { /* spazio pieno: pazienza */ }
   }
-  async function fetchExplain(question, correct, chosen) {
+  // chiamata al Worker per spiegazioni e approfondimenti
+  async function aiExplain(body) {
     if (!AI_URL) throw new Error('no ai');
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
@@ -632,7 +635,7 @@
       const res = await fetch(AI_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'explain', question, correct, chosen: chosen || '' }),
+        body: JSON.stringify(body),
         signal: ctrl.signal,
       });
       if (!res.ok) {
@@ -645,8 +648,25 @@
       return r.explanation;
     } finally { clearTimeout(t); }
   }
-  // restituisce il bottone (da mettere vicino alla risposta corretta) e il riquadro della spiegazione
-  function explainWidget(question, correct, chosen) {
+  const aiErrorText = (e) => (e && e.busy
+    ? 'Gemini è molto occupato in questo momento: riprova tra un minutino ♡'
+    : 'Ora Mochi non riesce a spiegartela, riprova tra un attimo ♡');
+
+  // spiegazioni delle crocette preparate in anticipo (caricate solo al primo bisogno)
+  let preparedPromise = null;
+  function loadPrepared() {
+    if (!preparedPromise) {
+      preparedPromise = fetch('explanations.json?v=' + ASSET_V)
+        .then((r) => (r.ok ? r.json() : { c: {} }))
+        .catch(() => { preparedPromise = null; return { c: {} }; });
+    }
+    return preparedPromise;
+  }
+
+  // Bottone "Approfondisci" (vicino alla risposta corretta) + riquadro con la spiegazione.
+  // closed = { id, chosenIdx } per le crocette: si usa la spiegazione pronta, se c'è.
+  // Dentro il riquadro, "Approfondisci ancora" chiede all'AI di andare oltre quanto già letto.
+  function explainWidget(question, correct, chosen, closed) {
     const key = question + '|' + correct + '|' + (chosen || '');
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -655,30 +675,69 @@
     const box = document.createElement('div');
     box.className = 'explain-box';
     box.hidden = true;
-    const showText = (text) => {
+    const para = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; return p; };
+
+    function showDeep(text) {
+      box.querySelector('.explain-deep-wrap')?.remove();
+      const w = document.createElement('div');
+      w.className = 'explain-deep-wrap';
+      w.append(para('explain-deep-title', 'Approfondimento ✨'), para('explain-text', text));
+      box.insertBefore(w, box.querySelector('.explain-note'));
+    }
+    function show(text, prepared) {
       box.innerHTML = '';
-      const p = document.createElement('p'); p.className = 'explain-text'; p.textContent = text;
-      const n = document.createElement('p'); n.className = 'explain-note';
-      n.textContent = 'Spiegazione scritta da Gemini: può contenere imprecisioni. Nel dubbio fa fede il materiale del corso.';
-      box.append(p, n);
+      box.appendChild(para('explain-text', text));
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'explain-btn explain-more';
+      more.textContent = 'Approfondisci ancora ✨';
+      box.appendChild(more);
+      box.appendChild(para('explain-note', (prepared ? 'Spiegazione preparata con Gemini' : 'Spiegazione scritta da Gemini') + ': può contenere imprecisioni. Nel dubbio fa fede il materiale del corso.'));
       box.hidden = false;
       btn.hidden = true;
-    };
+      const deepKey = 'deep|' + key;
+      if (explainCache[deepKey]) { showDeep(explainCache[deepKey]); more.hidden = true; }
+      more.addEventListener('click', async () => {
+        more.disabled = true;
+        more.textContent = 'Mochi sta cercando…';
+        box.querySelector('.explain-err')?.remove();
+        try {
+          const deep = await aiExplain({ mode: 'deepen', question, correct, chosen: chosen || '', previous: text });
+          saveExplain(deepKey, deep);
+          showDeep(deep);
+          more.hidden = true;
+        } catch (e) {
+          more.disabled = false;
+          more.textContent = 'Riprova ✨';
+          more.after(para('explain-text explain-err', aiErrorText(e)));
+        }
+      });
+    }
+
     btn.addEventListener('click', async () => {
-      if (explainCache[key]) { showText(explainCache[key]); return; }
+      if (closed) {
+        btn.disabled = true;
+        const data = await loadPrepared();
+        btn.disabled = false;
+        const pr = data.c && data.c[closed.id];
+        if (pr && pr.e) {
+          const why = closed.chosenIdx != null && pr.w ? pr.w[closed.chosenIdx] : '';
+          show(pr.e + (why ? '\n\nSulla tua risposta: ' + why : ''), true);
+          return;
+        }
+      }
+      if (explainCache[key]) { show(explainCache[key], false); return; }
       btn.disabled = true;
       btn.textContent = 'Mochi sta cercando…';
       try {
-        const text = await fetchExplain(question, correct, chosen);
+        const text = await aiExplain({ mode: 'explain', question, correct, chosen: chosen || '' });
         saveExplain(key, text);
-        showText(text);
+        show(text, false);
       } catch (e) {
         btn.disabled = false;
         btn.textContent = 'Riprova ✨';
-        box.innerHTML = '<p class="explain-text"></p>';
-        box.firstChild.textContent = e && e.busy
-          ? 'Gemini è molto occupato in questo momento: riprova tra un minutino ♡'
-          : 'Ora Mochi non riesce a spiegartela, riprova tra un attimo ♡';
+        box.innerHTML = '';
+        box.appendChild(para('explain-text', aiErrorText(e)));
         box.hidden = false;
       }
     });

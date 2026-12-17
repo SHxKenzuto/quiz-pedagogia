@@ -5,6 +5,8 @@ compatibility_date = "2026-12-01"
 [vars]
 # Modelli Gemini provati in ordine; se tutti falliscono si usa WORKERS_AI_MODEL
 GEMINI_MODELS = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite"
+# Modelli per preparare in anticipo le spiegazioni delle crocette (qualità prima della velocità)
+GEMINI_PREP_MODELS = "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash-lite"
 WORKERS_AI_MODEL = "@cf/mistralai/mistral-small-3.1-24b-instruct"
 ALLOWED_ORIGINS = "https://shxkenzuto.github.io"
 

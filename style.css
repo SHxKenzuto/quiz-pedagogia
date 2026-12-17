@@ -306,6 +306,10 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .explain-btn:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
 .explain-box { margin: 8px 0 4px; padding: 12px 14px; border-radius: 16px; background: #f4efff; border: 1.5px dashed var(--lilac); }
 .explain-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; }
+.explain-more { margin-top: 10px; }
+.explain-deep-wrap { margin-top: 12px; padding-top: 10px; border-top: 1.5px dashed var(--lilac); }
+.explain-deep-title { margin: 0 0 4px; font-family: var(--round); font-weight: 600; font-size: 15px; color: var(--pink-deep); }
+.explain-err { margin-top: 8px; }
 .explain-note { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 
 dialog { border: 3px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); padding: 18px 22px 22px; max-width: 360px; text-align: center; font-weight: 700; }
