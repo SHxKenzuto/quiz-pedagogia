@@ -796,6 +796,13 @@
       const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
       $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';
     }
+    $('oExplainBtn').innerHTML = '';
+    $('oExplainSlot').innerHTML = '';
+    if (cls !== 'good') {
+      const ex = explainWidget(it.q.q, it.q.a, it.answer);
+      $('oExplainBtn').appendChild(ex.btn);
+      $('oExplainSlot').appendChild(ex.box);
+    }
   }
   async function checkOpen(skip) {
     const it = ostate.items[ostate.cur];
@@ -846,6 +853,10 @@
       m.className = 'rv-model';
       m.textContent = '✓ ' + x.q.a;
       d.append(q, m);
+      const ex = explainWidget(x.q.q, x.q.a, x.answer);
+      m.classList.add('with-explain');
+      m.appendChild(ex.btn);
+      d.appendChild(ex.box);
       if (x.answer) {
         const y = document.createElement('p');
         y.className = 'rv-yours';
