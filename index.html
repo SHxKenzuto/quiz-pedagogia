@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz · Storia della Pedagogia</title>
+  <meta name="description" content="Simulazione d'esame a risposta multipla: 25 domande, soglia 18.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">P</span>
+      <div>
+        <div class="brand-title">Storia della Pedagogia</div>
+        <div class="brand-sub">Simulazione d'esame</div>
+      </div>
+    </div>
+    <div class="topbar-right" id="topbarRight" hidden>
+      <div class="timer" id="timer" aria-live="off">30:00</div>
+      <button class="btn btn-ghost btn-sm" id="quitBtn">Esci</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- HOME -->
+    <section class="screen" id="home">
+      <div class="hero">
+        <p class="eyebrow">285 domande · 95 lezioni</p>
+        <h1>Allenati come all'esame</h1>
+        <p class="lead">25 domande estratte a caso, quattro risposte ciascuna. Per superare la prova servono almeno <strong>18 risposte corrette</strong>.</p>
+      </div>
+
+      <div class="modes">
+        <button class="mode-card" data-mode="exam">
+          <span class="mode-tag">Esame</span>
+          <span class="mode-title">Simulazione</span>
+          <span class="mode-desc">30 minuti di tempo. Puoi cambiare le risposte e scopri l'esito solo alla consegna.</span>
+        </button>
+        <button class="mode-card" data-mode="train">
+          <span class="mode-tag tag-alt">Allenamento</span>
+          <span class="mode-title">Con correzione immediata</span>
+          <span class="mode-desc">Nessun limite di tempo. Vedi subito se la risposta è giusta e qual è quella corretta.</span>
+        </button>
+      </div>
+
+      <details class="filters">
+        <summary>Scegli le lezioni <span id="rangeLabel" class="muted">(tutte)</span></summary>
+        <div class="range-row">
+          <label>Dalla lezione <input type="number" id="fromLez" min="2" max="95" value="2"></label>
+          <label>alla lezione <input type="number" id="toLez" min="2" max="95" value="95"></label>
+          <span class="muted" id="poolCount"></span>
+        </div>
+      </details>
+
+      <div class="history" id="history"></div>
+    </section>
+
+    <!-- QUIZ -->
+    <section class="screen" id="quiz" hidden>
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+
+      <article class="qcard">
+        <div class="qmeta">
+          <span class="qnum" id="qNum">Domanda 1 di 25</span>
+          <span class="qlez" id="qLez">Lezione 2</span>
+        </div>
+        <h2 class="qtext" id="qText"></h2>
+        <ol class="options" id="options"></ol>
+        <p class="feedback" id="feedback" hidden></p>
+      </article>
+
+      <div class="nav-row">
+        <button class="btn btn-ghost" id="prevBtn">← Precedente</button>
+        <button class="btn btn-ghost" id="nextBtn">Successiva →</button>
+      </div>
+
+      <div class="grid-wrap">
+        <div class="grid-head">
+          <span>Scheda risposte</span>
+          <span class="muted" id="answeredCount">0/25 risposte</span>
+        </div>
+        <div class="qgrid" id="qgrid"></div>
+      </div>
+
+      <div class="submit-row">
+        <button class="btn btn-primary" id="submitBtn">Consegna</button>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section class="screen" id="result" hidden>
+      <div class="verdict" id="verdict">
+        <p class="verdict-label" id="verdictLabel"></p>
+        <p class="verdict-score"><span id="scoreNum">0</span><span class="of">/25</span></p>
+        <p class="verdict-note" id="verdictNote"></p>
+        <div class="verdict-stats">
+          <div><strong id="stCorrect">0</strong><span>corrette</span></div>
+          <div><strong id="stWrong">0</strong><span>sbagliate</span></div>
+          <div><strong id="stBlank">0</strong><span>non date</span></div>
+          <div><strong id="stTime">—</strong><span>tempo</span></div>
+        </div>
+        <div class="verdict-actions">
+          <button class="btn btn-primary" id="againBtn">Nuova prova</button>
+          <button class="btn btn-ghost" id="retryWrongBtn">Ripassa gli errori</button>
+          <button class="btn btn-ghost" id="homeBtn">Home</button>
+        </div>
+      </div>
+
+      <div class="review-head">
+        <h3>Revisione</h3>
+        <label class="toggle"><input type="checkbox" id="onlyWrong" checked> Solo errori e non date</label>
+      </div>
+      <div class="review" id="review"></div>
+    </section>
+  </main>
+
+  <dialog id="confirmDlg">
+    <form method="dialog">
+      <p id="confirmText"></p>
+      <div class="dlg-actions">
+        <button class="btn btn-ghost" value="no">Annulla</button>
+        <button class="btn btn-primary" value="yes">Conferma</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="foot">Domande tratte dal set eCampus di Storia della Pedagogia · strumento di ripasso non ufficiale</footer>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
