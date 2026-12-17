@@ -584,7 +584,7 @@
   const OPEN_TOTAL = 10;
   // Correttore AI (Cloudflare Worker -> Gemini). Vuoto = solo correzione a parole chiave.
   const AI_URL = 'https://quiz-pedagogia-correttore.quiz-pedagogia.workers.dev';
-  const AI_TIMEOUT_MS = 20000;
+  const AI_TIMEOUT_MS = 45000; // il Worker può ritentare se Gemini è sovraccarico
   async function gradeWithAI(q, answer) {
     if (!AI_URL) throw new Error('no ai');
     const ctrl = new AbortController();
@@ -635,7 +635,11 @@
         body: JSON.stringify({ mode: 'explain', question, correct, chosen: chosen || '' }),
         signal: ctrl.signal,
       });
-      if (!res.ok) throw new Error('ai ' + res.status);
+      if (!res.ok) {
+        const e = new Error('ai ' + res.status);
+        e.busy = res.status === 502 || res.status === 429;
+        throw e;
+      }
       const r = await res.json();
       if (!r.explanation) throw new Error('ai bad');
       return r.explanation;
@@ -668,10 +672,13 @@
         const text = await fetchExplain(question, correct, chosen);
         saveExplain(key, text);
         showText(text);
-      } catch {
+      } catch (e) {
         btn.disabled = false;
         btn.textContent = 'Riprova ✨';
-        box.innerHTML = '<p class="explain-text">Ora Mochi non riesce a spiegartela, riprova tra un attimo ♡</p>';
+        box.innerHTML = '<p class="explain-text"></p>';
+        box.firstChild.textContent = e && e.busy
+          ? 'Gemini è molto occupato in questo momento: riprova tra un minutino ♡'
+          : 'Ora Mochi non riesce a spiegartela, riprova tra un attimo ♡';
         box.hidden = false;
       }
     });
@@ -791,7 +798,7 @@
       $('oModel').textContent = it.q.a;
       $('oMissing').textContent = r.missing.length ? 'Da aggiungere o correggere: ' + r.missing.join(' · ') : 'Non manca niente di importante! ✨';
     } else {
-      $('oModelHint').textContent = '(in verde i concetti che hai centrato, in rosa quelli da aggiungere)';
+      $('oModelHint').textContent = '(in rosa acceso i concetti che hai centrato, in rosa chiaro quelli da aggiungere)';
       $('oModel').innerHTML = highlightModel(it.q.a, r.concepts);
       const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
       $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';

@@ -30,19 +30,29 @@ Rispondi SOLO con un oggetto JSON valido: {"explanation": "<testo>"}`;
 async function callGemini(env, system, prompt) {
   const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const payload = JSON.stringify({
+    system_instruction: { parts: [{ text: system }] },
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  });
+  // Gemini gratuito a volte risponde 503 "high demand": riprovo fino a 3 volte, entro ~35 s
+  const started = Date.now();
+  const waits = [1000, 2500];
   let res;
-  try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      }),
-    });
-  } catch {
-    return { error: { error: 'upstream_unreachable' } };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        body: payload,
+      });
+    } catch {
+      res = null;
+    }
+    const retryable = !res || [500, 502, 503, 504].includes(res.status);
+    if (!retryable || attempt >= waits.length || Date.now() - started > 25000) break;
+    await new Promise((r) => setTimeout(r, waits[attempt]));
   }
+  if (!res) return { error: { error: 'upstream_unreachable' } };
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);
     return { error: { error: res.status === 429 ? 'quota' : 'upstream', status: res.status, detail } };
