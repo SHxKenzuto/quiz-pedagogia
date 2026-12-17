@@ -139,8 +139,8 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .mode-exam { background: linear-gradient(160deg, #fffafc 60%, var(--pink-soft)); }
 .mode-emoji { position: absolute; top: 14px; right: 16px; font-size: 30px; }
 .mode-tag {
-  align-self: flex-start; font-family: var(--round); font-size: 13px; font-weight: 600;
-  background: var(--pink); color: #fff; padding: 2px 12px; border-radius: 999px;
+  align-self: flex-start; font-family: var(--round); font-size: 17px; font-weight: 600; margin-bottom: 4px;
+  background: var(--pink); color: #fff; padding: 4px 16px; border-radius: 999px;
 }
 .mode-train .mode-tag { background: #7cc6f7; }
 .mode-title { font-family: var(--round); font-size: 23px; font-weight: 600; margin-top: 4px; }
@@ -250,7 +250,7 @@ dialog { border: 3px solid var(--line); border-radius: var(--radius); background
 dialog::backdrop { background: rgba(255, 170, 205, .45); backdrop-filter: blur(2px); }
 .dlg-mascot { width: 84px; height: 84px; margin: 0 auto; }
 .dlg-actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
-.foot { text-align: center; font-size: 12px; font-weight: 700; color: var(--ink-soft); padding: 18px; position: relative; z-index: 1; }
+.foot { text-align: center; font-size: 15px; font-weight: 700; color: var(--pink-deep); padding: 18px; position: relative; z-index: 1; }
 
 /* confetti */
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 20; overflow: hidden; }
