@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <div class="sky" aria-hidden="true">
@@ -38,7 +38,7 @@
       <div class="hero">
         <div class="hero-mascot mascot-slot" data-mood="happy" id="mascotHome"></div>
         <div class="hero-text">
-          <p class="eyebrow">✿ 285 domande · 95 lezioni ✿</p>
+          <p class="eyebrow">✿ 285 domande a crocette + 294 aperte ✿</p>
           <h1>Ciao piccoletta!</h1>
           <p class="lead">Io sono <strong>Mochi</strong> e oggi ripassiamo insieme ♡<br>Ti faccio 25 domandine: con <strong>15 risposte giuste</strong> l'esame è tuo!</p>
         </div>
@@ -57,6 +57,12 @@
           <span class="mode-title">Ripassa</span>
           <span class="mode-desc">Niente fretta: Mochi ti dice subito se la risposta è corretta.</span>
         </button>
+        <button class="mode-card mode-open" id="openModeBtn">
+          <span class="mode-emoji" aria-hidden="true">📝</span>
+          <span class="mode-tag">Domande aperte</span>
+          <span class="mode-title">Rispondi con parole tue</span>
+          <span class="mode-desc">10 domande: scrivi la risposta e Mochi controlla quali concetti chiave hai centrato.</span>
+        </button>
       </div>
 
       <div class="review-box" id="reviewBox" hidden>
@@ -65,14 +71,17 @@
           <strong id="reviewCount">0 domande da ripassare</strong>
           <span>Mochi se le ricorda e te le ripropone più spesso, finché non le sai ♡</span>
         </div>
-        <button class="btn btn-primary btn-sm" id="reviewStart">Ripassa solo queste</button>
+        <div class="review-box-actions">
+          <button class="btn btn-primary btn-sm" id="reviewStart">Crocette</button>
+          <button class="btn btn-primary btn-sm" id="reviewOpenStart">Aperte</button>
+        </div>
       </div>
 
       <details class="filters">
         <summary>🎀 Scegli le lezioni <span id="rangeLabel" class="muted">(tutte)</span></summary>
         <div class="range-row">
-          <label>Dalla lezione <input type="number" id="fromLez" min="2" max="95" value="2"></label>
-          <label>alla lezione <input type="number" id="toLez" min="2" max="95" value="95"></label>
+          <label>Dalla lezione <input type="number" id="fromLez" min="2" max="96" value="2"></label>
+          <label>alla lezione <input type="number" id="toLez" min="2" max="96" value="96"></label>
           <span class="muted" id="poolCount"></span>
         </div>
       </details>
@@ -115,6 +124,54 @@
       <div class="submit-row">
         <button class="btn btn-primary" id="submitBtn">Consegna ♡</button>
       </div>
+    </section>
+
+    <!-- OPEN QUESTIONS -->
+    <section class="screen" id="open" hidden>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="oProgressBar"><span class="progress-heart">♡</span></div></div>
+      <div class="buddy">
+        <div class="buddy-mascot mascot-slot" data-mood="think" id="mascotOpen"></div>
+        <p class="bubble" id="oBubble">Scrivi tutto quello che ti viene in mente ♡</p>
+      </div>
+      <article class="qcard">
+        <div class="qmeta">
+          <span class="qnum" id="oNum">Domanda 1 di 10</span>
+          <span class="qlez" id="oLez">Lezione 2</span>
+        </div>
+        <h2 class="qtext" id="oText"></h2>
+        <textarea id="oAnswer" class="oanswer" rows="6" placeholder="Scrivi qui la tua risposta…"></textarea>
+        <div class="ocheck" id="oCheck" hidden>
+          <div class="oscore">
+            <span class="oscore-label" id="oLabel"></span>
+            <div class="meter"><div class="meter-bar" id="oMeter"></div></div>
+            <span class="oscore-pct" id="oPct"></span>
+          </div>
+          <p class="omodel-title">Risposta di riferimento <span class="muted">(in verde i concetti che hai centrato)</span></p>
+          <p class="omodel" id="oModel"></p>
+          <p class="omissing" id="oMissing"></p>
+        </div>
+      </article>
+      <div class="nav-row">
+        <button class="btn btn-ghost" id="oSkip">Non la so</button>
+        <button class="btn btn-primary" id="oSubmit">Correggi ✨</button>
+        <button class="btn btn-primary" id="oNext" hidden>Avanti →</button>
+      </div>
+    </section>
+
+    <!-- OPEN RESULT -->
+    <section class="screen" id="openResult" hidden>
+      <div class="verdict" id="oVerdict">
+        <div class="verdict-mascot mascot-slot" data-mood="happy" id="mascotOpenResult"></div>
+        <p class="verdict-label" id="oVerdictLabel"></p>
+        <p class="verdict-score"><span id="oScoreNum">0</span><span class="of">/10</span></p>
+        <p class="verdict-note" id="oVerdictNote"></p>
+        <div class="verdict-actions">
+          <button class="btn btn-primary" id="oAgainBtn">Altre 10 ✨</button>
+          <button class="btn btn-ghost" id="oHomeBtn">Home</button>
+        </div>
+      </div>
+      <div class="review-head"><h3>Da rivedere</h3></div>
+      <div class="review" id="oReview"></div>
     </section>
 
     <!-- RESULT -->
@@ -216,7 +273,8 @@
     </svg>
   </template>
 
-  <script src="questions.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="questions.js?v=11"></script>
+  <script src="open-questions.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

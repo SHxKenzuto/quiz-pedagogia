@@ -10,14 +10,13 @@
   const HIST_KEY = 'pedagogia-quiz-history';
   // Memoria errori: peso 1 = normale. Sbagliata/saltata -> 3 (poi 4, tetto).
   // Indovinata -> il peso extra si dimezza; sotto 0,3 torna normale.
-  const WEIGHT_KEY = 'pedagogia-quiz-weights';
   const W_WRONG = 3, W_MAX = 4, W_MIN_EXTRA = 0.3;
   const MAX_REVIEW_PER_SESSION = 8;
   // Options referring to the others ("nessuna delle precedenti", "tutte le risposte"...) keep their original order.
   const FIXED_ORDER = /precedent|tutte le|entrambe|nessuna delle|sopra|elencat/i;
 
   const $ = (id) => document.getElementById(id);
-  const screens = { home: $('home'), quiz: $('quiz'), result: $('result') };
+  const screens = { home: $('home'), quiz: $('quiz'), result: $('result'), open: $('open'), openResult: $('openResult') };
 
   let state = null;
   let timerId = null;
@@ -75,7 +74,8 @@
   }
   function show(name) {
     Object.entries(screens).forEach(([k, el]) => (el.hidden = k !== name));
-    $('topbarRight').hidden = name !== 'quiz';
+    $('topbarRight').hidden = name !== 'quiz' && name !== 'open';
+    $('timer').hidden = name !== 'quiz' || !state || state.mode !== 'exam';
     window.scrollTo(0, 0);
   }
   function confirmBox(text) {
@@ -94,56 +94,72 @@
   function storageSet(v) {
     try { localStorage.setItem(HIST_KEY, JSON.stringify(v)); } catch { /* private mode */ }
   }
-  function getWeights() {
-    try { return JSON.parse(localStorage.getItem(WEIGHT_KEY)) || {}; } catch { return {}; }
+  // ---------- memoria errori (riusata per chiuse e aperte) ----------
+  // weights: peso di estrazione, scende gradualmente.
+  // pending: domande "da ripassare" in home; esce appena viene indovinata una volta.
+  function makeMemory(weightKey, pendingKey) {
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+    const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
+    // migrazione: chi aveva già pesi salvati ma non la lista "da ripassare"
+    if (localStorage.getItem(pendingKey) === null && localStorage.getItem(weightKey) !== null) {
+      save(pendingKey, Object.keys(load(weightKey, {})).map(Number));
+    }
+    return {
+      weights: () => load(weightKey, {}),
+      pending: () => load(pendingKey, []),
+      record(id, ok) {
+        const w = load(weightKey, {});
+        const pend = new Set(load(pendingKey, []));
+        const cur = w[id] || 1;
+        if (ok) {
+          const extra = (cur - 1) / 2;
+          if (extra < W_MIN_EXTRA) delete w[id]; else w[id] = 1 + extra;
+          pend.delete(id);
+        } else {
+          w[id] = Math.min(W_MAX, Math.max(W_WRONG, cur + 1));
+          pend.add(id);
+        }
+        save(weightKey, w);
+        save(pendingKey, [...pend]);
+      },
+      // Estrazione pesata senza ripetizioni (Efraimidis–Spirakis), con tetto sulle domande "pesanti".
+      pick(list, n, cap) {
+        const w = load(weightKey, {});
+        const keyed = list.map((q) => {
+          const wt = w[q.id] || 1;
+          return { q, boosted: wt > 1, key: Math.pow(Math.random(), 1 / wt) };
+        }).sort((a, b) => b.key - a.key);
+        const out = [];
+        let boosted = 0;
+        for (const k of keyed) {
+          if (out.length >= n) break;
+          if (k.boosted) {
+            if (boosted >= cap) continue;
+            boosted++;
+          }
+          out.push(k.q);
+        }
+        return shuffle(out);
+      },
+      reviewIds(max) {
+        const w = load(weightKey, {});
+        return load(pendingKey, []).sort((a, b) => (w[b] || 1) - (w[a] || 1)).slice(0, max);
+      },
+    };
   }
-  function setWeights(w) {
-    try { localStorage.setItem(WEIGHT_KEY, JSON.stringify(w)); } catch { /* private mode */ }
-  }
+  const closedMem = makeMemory('pedagogia-quiz-weights', 'pedagogia-quiz-pending');
   function recordResult(it) {
     if (it.recorded) return;
     it.recorded = true;
-    const w = getWeights();
-    const id = it.q.id;
-    const cur = w[id] || 1;
-    if (it.answer === it.q.c) {
-      const extra = (cur - 1) / 2;
-      if (extra < W_MIN_EXTRA) delete w[id];
-      else w[id] = 1 + extra;
-    } else {
-      w[id] = Math.min(W_MAX, Math.max(W_WRONG, cur + 1));
-    }
-    setWeights(w);
+    closedMem.record(it.q.id, it.answer === it.q.c);
   }
-  // Estrazione pesata senza ripetizioni (Efraimidis–Spirakis), con tetto sulle domande da ripassare.
-  function weightedPick(list, n) {
-    const w = getWeights();
-    const keyed = list.map((q) => {
-      const wt = w[q.id] || 1;
-      return { q, boosted: wt > 1, key: Math.pow(Math.random(), 1 / wt) };
-    }).sort((a, b) => b.key - a.key);
-    const out = [];
-    let boosted = 0;
-    for (const k of keyed) {
-      if (out.length >= n) break;
-      if (k.boosted) {
-        if (boosted >= MAX_REVIEW_PER_SESSION) continue;
-        boosted++;
-      }
-      out.push(k.q);
-    }
-    return shuffle(out);
-  }
-  function reviewIds() {
-    const w = getWeights();
-    return Object.keys(w).map(Number).filter((id) => QUESTIONS[id])
-      .sort((a, b) => w[b] - w[a]);
-  }
+  const weightedPick = (list, n) => closedMem.pick(list, n, MAX_REVIEW_PER_SESSION);
+  const reviewIds = () => closedMem.reviewIds(Infinity).filter((id) => QUESTIONS[id]);
 
   // ---------- pool / filters ----------
   function range() {
     let a = parseInt($('fromLez').value, 10) || 2;
-    let b = parseInt($('toLez').value, 10) || 95;
+    let b = parseInt($('toLez').value, 10) || 96;
     if (a > b) [a, b] = [b, a];
     return [a, b];
   }
@@ -155,7 +171,7 @@
     const [a, b] = range();
     const n = pool().length;
     $('poolCount').textContent = n + ' domande disponibili';
-    $('rangeLabel').textContent = a === 2 && b === 95 ? '(tutte)' : `(lezioni ${a}–${b})`;
+    $('rangeLabel').textContent = a === 2 && b === 96 ? '(tutte)' : `(lezioni ${a}–${b})`;
   }
 
   // ---------- session ----------
@@ -394,18 +410,196 @@
   }
 
   function renderReviewBox() {
-    const ids = reviewIds();
+    const c = reviewIds().length;
+    const o = openReviewIds().length;
     const box = $('reviewBox');
-    if (!ids.length) { box.hidden = true; return; }
+    if (!c && !o) { box.hidden = true; return; }
     box.hidden = false;
-    $('reviewCount').textContent = ids.length === 1
-      ? '1 domanda da ripassare'
-      : `${ids.length} domande da ripassare`;
+    const parts = [];
+    if (c) parts.push(`${c} a crocette`);
+    if (o) parts.push(`${o} apert${o === 1 ? 'a' : 'e'}`);
+    const tot = c + o;
+    $('reviewCount').textContent = `${tot} domand${tot === 1 ? 'a' : 'e'} da ripassare (${parts.join(' + ')})`;
+    $('reviewStart').hidden = !c;
+    $('reviewOpenStart').hidden = !o;
   }
   function refreshHome() { renderHistory(); renderReviewBox(); }
 
+  // ---------- domande aperte: correzione automatica per concetti chiave ----------
+  const OPEN_TOTAL = 10;
+  const OPEN_PASS = 0.4;   // >= 40% dei concetti chiave: risposta valida
+  const OPEN_MID = 0.2;    // 20-40%: parziale
+  const openMem = makeMemory('pedagogia-open-weights', 'pedagogia-open-pending');
+  const openReviewIds = () => openMem.reviewIds(Infinity).filter((id) => OPEN_QUESTIONS[id]);
+  const STOP = new Set(('a ad al allo ai agli all alla alle anche ancora avere aveva avevano c che chi ci come con contro cosa cui da dal dallo dai dagli dall dalla dalle de degli dei del dell della delle dello deve devono di dove e ed egli era erano essa esse essere essi esso fa fare fino fra gli ha hanno il in infatti invece io l la le lei li lo loro lui ma mai molto ne negli nei nel nell nella nelle nello no non nostro o ogni oltre per perche perché più piu poi poiche può puo quale quali quando quanto quella quelle quelli quello questa queste questi questo se sei senza si sia siano solo sono stata stati stato su sua sue sugli sui sul sull sulla sulle suo suoi tale tali tra tutta tutte tutti tutto un una uno vi viene vengono cioè cioe ossia così cosi mentre dunque quindi però pero sempre stesso stessa stessi propria proprio propri proprie modo parte attraverso secondo verso dopo prima durante tramite rispetto base ogni alcuni alcune altro altra altri altre essere favorisce favorire permette permettere rende rendere').split(' '));
+  const norm = (w) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const words = (t) => (t.match(/[A-Za-zÀ-ÿ']+/g) || []).map((w) => w.replace(/^[a-zA-Z]{1,3}'/, '')).filter(Boolean);
+  // due parole "coincidono" se condividono la radice (plurali, femminili, desinenze verbali)
+  function sameRoot(a, b) {
+    if (a === b) return true;
+    const min = Math.min(a.length, b.length);
+    if (min < 4) return false;
+    const need = min <= 5 ? min - 1 : 5;
+    let i = 0;
+    while (i < min && a[i] === b[i]) i++;
+    return i >= need;
+  }
+  function keyConcepts(model) {
+    const seen = [];
+    const out = [];
+    const toks = model.split(/(\s+)/);
+    let sentenceStart = true;
+    for (const raw of words(model)) {
+      const w = norm(raw);
+      const isName = /^[A-ZÀ-Ý]/.test(raw) && !sentenceStart;
+      sentenceStart = /[.;:!?]$/.test(raw);
+      if (w.length < 4 || STOP.has(w)) continue;
+      if (seen.some((x) => sameRoot(x, w))) continue;
+      seen.push(w);
+      out.push({ w, raw, weight: isName ? 2 : 1 });
+    }
+    return out;
+  }
+  function gradeOpen(model, answer) {
+    const concepts = keyConcepts(model);
+    const mine = words(answer).map(norm).filter((w) => w.length >= 3);
+    let got = 0, tot = 0;
+    concepts.forEach((c) => {
+      c.hit = mine.some((m) => sameRoot(m, c.w));
+      tot += c.weight;
+      if (c.hit) got += c.weight;
+    });
+    return { score: tot ? got / tot : 0, concepts };
+  }
+  function highlightModel(model, concepts) {
+    const esc = (t) => t.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+    return model.split(/([A-Za-zÀ-ÿ']+)/).map((tok) => {
+      if (!/[A-Za-zÀ-ÿ]/.test(tok)) return esc(tok);
+      const w = norm(tok.replace(/^[a-zA-Z]{1,3}'/, ''));
+      const c = concepts.find((x) => w.length >= 4 && !STOP.has(w) && sameRoot(x.w, w));
+      if (!c) return esc(tok);
+      return `<span class="${c.hit ? 'hit' : 'miss'}">${esc(tok)}</span>`;
+    }).join('');
+  }
+
+  let ostate = null;
+  const OMSG = {
+    good: ['Wow, hai centrato i concetti! ✨', 'Bravissima, risposta da 30! 👑', 'Perfetta, Mochi è fiero di te ♡'],
+    mid: ['Ci sei quasi! Guarda cosa manca ♡', 'Buona base, aggiungi qualche concetto ✨'],
+    bad: ['Niente paura, rileggi quella giusta ♡', 'Questa la ripassiamo insieme ♡'],
+  };
+  function openPool() {
+    const [a, b] = range();
+    return OPEN_QUESTIONS.map((q, i) => ({ ...q, id: i })).filter((q) => q.l >= a && q.l <= b);
+  }
+  function startOpen(fromIds) {
+    const chosen = fromIds
+      ? shuffle(fromIds.map((id) => ({ ...OPEN_QUESTIONS[id], id }))).slice(0, OPEN_TOTAL)
+      : openMem.pick(openPool(), OPEN_TOTAL, 4);
+    if (!chosen.length) return;
+    state = null;
+    ostate = { items: chosen.map((q) => ({ q, answer: '', result: null })), cur: 0 };
+    renderOpen();
+    show('open');
+  }
+  function renderOpen() {
+    const n = ostate.items.length;
+    const it = ostate.items[ostate.cur];
+    $('oNum').textContent = `Domanda ${ostate.cur + 1} di ${n}`;
+    $('oLez').textContent = 'Lezione ' + it.q.l;
+    $('oText').textContent = it.q.q;
+    const ta = $('oAnswer');
+    ta.value = it.answer;
+    ta.readOnly = !!it.result;
+    $('oProgressBar').style.width = (ostate.items.filter((x) => x.result).length / n) * 100 + '%';
+    const done = !!it.result;
+    $('oCheck').hidden = !done;
+    $('oSubmit').hidden = done;
+    $('oSkip').hidden = done;
+    $('oNext').hidden = !done;
+    $('oNext').textContent = ostate.cur === n - 1 ? 'Vedi il risultato ✨' : 'Avanti →';
+    if (!done) {
+      mood($('mascotOpen'), 'think');
+      $('oBubble').textContent = pick(['Scrivi tutto quello che ti viene in mente ♡', 'Con parole tue, va benissimo ✨', 'Prenditi il tuo tempo ♡']);
+      setTimeout(() => ta.focus(), 50);
+      return;
+    }
+    const r = it.result;
+    const pct = Math.round(r.score * 100);
+    const cls = r.score >= OPEN_PASS ? 'good' : r.score >= OPEN_MID ? 'mid' : 'bad';
+    $('oLabel').className = 'oscore-label ' + cls;
+    $('oLabel').textContent = cls === 'good' ? '✓ Corretta' : cls === 'mid' ? '~ Parziale' : '✕ Da rivedere';
+    $('oMeter').className = 'meter-bar ' + cls;
+    $('oMeter').style.width = pct + '%';
+    $('oPct').textContent = pct + '% dei concetti';
+    $('oModel').innerHTML = highlightModel(it.q.a, r.concepts);
+    const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
+    $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';
+  }
+  function checkOpen(skip) {
+    const it = ostate.items[ostate.cur];
+    it.answer = skip ? '' : $('oAnswer').value.trim();
+    it.result = gradeOpen(it.q.a, it.answer);
+    const ok = it.result.score >= OPEN_PASS;
+    openMem.record(it.q.id, ok);
+    const cls = ok ? 'good' : it.result.score >= OPEN_MID ? 'mid' : 'bad';
+    mood($('mascotOpen'), ok ? 'happy' : cls === 'mid' ? 'think' : 'sad');
+    $('oBubble').textContent = pick(OMSG[cls]);
+    renderOpen();
+  }
+  function nextOpen() {
+    if (ostate.cur < ostate.items.length - 1) { ostate.cur++; renderOpen(); window.scrollTo(0, 0); return; }
+    finishOpen();
+  }
+  function finishOpen() {
+    const n = ostate.items.length;
+    const good = ostate.items.filter((x) => x.result && x.result.score >= OPEN_PASS).length;
+    const passed = good >= Math.ceil(n * 0.6);
+    $('oVerdict').className = 'verdict ' + (passed ? 'pass' : 'fail');
+    $('oVerdictLabel').textContent = passed ? '👑 Ottimo lavoro! 👑' : 'Continuiamo a ripassare ♡';
+    $('mascotOpenResult').dataset.mood = passed ? 'cheer' : 'sad';
+    $('oScoreNum').textContent = good;
+    document.querySelector('#oVerdict .of').textContent = '/' + n;
+    $('oVerdictNote').textContent = `Risposte con abbastanza concetti chiave: ${good} su ${n}.`;
+    const box = $('oReview');
+    box.innerHTML = '';
+    ostate.items.filter((x) => x.result.score < OPEN_PASS).forEach((x) => {
+      const d = document.createElement('div');
+      d.className = 'rv bad';
+      const q = document.createElement('p');
+      q.className = 'rv-q';
+      q.innerHTML = `<small>Lez. ${x.q.l} · ${Math.round(x.result.score * 100)}%</small>`;
+      q.appendChild(document.createTextNode(x.q.q));
+      const m = document.createElement('p');
+      m.className = 'rv-model';
+      m.textContent = '✓ ' + x.q.a;
+      d.append(q, m);
+      if (x.answer) {
+        const y = document.createElement('p');
+        y.className = 'rv-yours';
+        y.textContent = 'La tua: ' + x.answer;
+        d.appendChild(y);
+      }
+      box.appendChild(d);
+    });
+    if (!box.children.length) box.innerHTML = '<p class="muted">Niente da rivedere, tutte centrate! ✨♡</p>';
+    show('openResult');
+    if (passed) confetti();
+  }
+  $('openModeBtn').addEventListener('click', () => startOpen());
+  $('oSubmit').addEventListener('click', () => {
+    if (!$('oAnswer').value.trim()) { $('oBubble').textContent = 'Scrivi qualcosa, anche poche parole ♡'; mood($('mascotOpen'), 'think'); return; }
+    checkOpen(false);
+  });
+  $('oSkip').addEventListener('click', () => checkOpen(true));
+  $('oNext').addEventListener('click', nextOpen);
+  $('oAnswer').addEventListener('input', () => { if (ostate) ostate.items[ostate.cur].answer = $('oAnswer').value; });
+  $('oAgainBtn').addEventListener('click', () => startOpen());
+  $('oHomeBtn').addEventListener('click', () => { refreshHome(); show('home'); });
+  $('reviewOpenStart').addEventListener('click', () => startOpen(openReviewIds()));
+
   // ---------- events ----------
-  document.querySelectorAll('.mode-card').forEach((b) =>
+  document.querySelectorAll('.mode-card[data-mode]').forEach((b) =>
     b.addEventListener('click', () => start(b.dataset.mode)));
   $('prevBtn').addEventListener('click', () => go(state.cur - 1));
   $('nextBtn').addEventListener('click', () => go(state.cur + 1));
@@ -414,6 +608,7 @@
     if (await confirmBox('Vuoi davvero uscire? Le risposte date andranno perse 🥺')) {
       clearInterval(timerId);
       state = null;
+      ostate = null;
       refreshHome();
       show('home');
     }
