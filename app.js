@@ -285,6 +285,12 @@
     const m = document.createElement('p'); m.className = 'omodel';
     if (r.ai) m.textContent = x.q.a; else m.innerHTML = highlightModel(x.q.a, r.concepts || []);
     wrap.appendChild(m);
+    if (r.cls !== 'good') {
+      const ex = explainWidget(x.q.q, x.q.a, x.answer.trim());
+      t.classList.add('with-explain');
+      t.appendChild(ex.btn);
+      wrap.appendChild(ex.box);
+    }
     const miss = document.createElement('p'); miss.className = 'omissing';
     const list = r.ai ? r.missing : (r.concepts || []).filter((c) => !c.hit).map((c) => c.raw);
     miss.textContent = list.length ? (r.ai ? 'Da aggiungere o correggere: ' + list.join(' · ') : 'Concetti che mancano: ' + list.join(', ')) : (r.skipped ? '' : 'Non manca niente di importante! ✨');
@@ -312,6 +318,7 @@
     $('qOpenBox').hidden = !isOpen;
     const fb = $('feedback');
     fb.hidden = true;
+    $('explainSlot').innerHTML = '';
 
     if (isOpen) {
       const ta = $('qAnswer');
@@ -347,6 +354,12 @@
         fb.hidden = false;
         fb.className = 'feedback ' + (ok ? 'ok' : 'ko');
         fb.textContent = ok ? '✓ Risposta giusta!' : '✕ Ops! Quella giusta è in verde ♡';
+        if (!ok) {
+          const ex = explainWidget(it.q.q, it.q.o[it.q.c], it.answer === null ? '' : it.q.o[it.answer]);
+          fb.classList.add('with-explain');
+          fb.appendChild(ex.btn);
+          $('explainSlot').appendChild(ex.box);
+        }
       }
     }
 
@@ -524,6 +537,12 @@
         right.className = 'rv-line right';
         right.textContent = '✓ ' + x.q.o[x.q.c];
         d.appendChild(right);
+        if (!ok) {
+          const ex = explainWidget(x.q.q, x.q.o[x.q.c], x.answer === null ? '' : x.q.o[x.answer]);
+          right.classList.add('with-explain');
+          right.appendChild(ex.btn);
+          d.appendChild(ex.box);
+        }
       }
       box.appendChild(d);
     });
@@ -595,6 +614,70 @@
     const g = gradeOpen(q.a, skip ? '' : answer);
     return { ...g, ai: false, skipped: skip || !answer, cls: g.score >= OPEN_PASS ? 'good' : g.score >= OPEN_MID ? 'mid' : 'bad' };
   }
+  // ---------- Approfondisci: spiegazione estesa di una risposta, scritta da Gemini ----------
+  const EXPLAIN_KEY = 'pedagogia-explain';
+  const EXPLAIN_MAX = 150;
+  const explainCache = (() => { try { return JSON.parse(localStorage.getItem(EXPLAIN_KEY)) || {}; } catch { return {}; } })();
+  function saveExplain(key, text) {
+    explainCache[key] = text;
+    const keys = Object.keys(explainCache);
+    keys.slice(0, Math.max(0, keys.length - EXPLAIN_MAX)).forEach((k) => delete explainCache[k]);
+    try { localStorage.setItem(EXPLAIN_KEY, JSON.stringify(explainCache)); } catch { /* spazio pieno: pazienza */ }
+  }
+  async function fetchExplain(question, correct, chosen) {
+    if (!AI_URL) throw new Error('no ai');
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+    try {
+      const res = await fetch(AI_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'explain', question, correct, chosen: chosen || '' }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error('ai ' + res.status);
+      const r = await res.json();
+      if (!r.explanation) throw new Error('ai bad');
+      return r.explanation;
+    } finally { clearTimeout(t); }
+  }
+  // restituisce il bottone (da mettere vicino alla risposta corretta) e il riquadro della spiegazione
+  function explainWidget(question, correct, chosen) {
+    const key = question + '|' + correct + '|' + (chosen || '');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'explain-btn';
+    btn.textContent = 'Approfondisci ✨';
+    const box = document.createElement('div');
+    box.className = 'explain-box';
+    box.hidden = true;
+    const showText = (text) => {
+      box.innerHTML = '';
+      const p = document.createElement('p'); p.className = 'explain-text'; p.textContent = text;
+      const n = document.createElement('p'); n.className = 'explain-note';
+      n.textContent = 'Spiegazione scritta da Gemini: può contenere imprecisioni. Nel dubbio fa fede il materiale del corso.';
+      box.append(p, n);
+      box.hidden = false;
+      btn.hidden = true;
+    };
+    btn.addEventListener('click', async () => {
+      if (explainCache[key]) { showText(explainCache[key]); return; }
+      btn.disabled = true;
+      btn.textContent = 'Mochi sta cercando…';
+      try {
+        const text = await fetchExplain(question, correct, chosen);
+        saveExplain(key, text);
+        showText(text);
+      } catch {
+        btn.disabled = false;
+        btn.textContent = 'Riprova ✨';
+        box.innerHTML = '<p class="explain-text">Ora Mochi non riesce a spiegartela, riprova tra un attimo ♡</p>';
+        box.hidden = false;
+      }
+    });
+    return { btn, box };
+  }
+
   const OPEN_PASS = 0.4;   // >= 40% dei concetti chiave: risposta valida
   const OPEN_MID = 0.2;    // 20-40%: parziale
   const openMem = makeMemory('pedagogia-open-weights', 'pedagogia-open-pending');

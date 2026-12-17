@@ -7,6 +7,7 @@ Web app statica per allenarsi all'esame di Storia della Pedagogia (set domande e
 - Modalità **Esame** (2 ore, tempo esteso DSA, esito alla consegna) e **Allenamento** (correzione immediata)
 - Memoria degli errori: le domande sbagliate o saltate escono più spesso (peso 3, max 4; si dimezza a ogni risposta giusta), al massimo 8 per prova, con pulsante "Ripassa solo queste"
 - **Domande aperte** (294): si scrive la risposta e la corregge Gemini (gemini-3.5-flash-lite, piano gratuito) tramite il Cloudflare Worker in `worker/`; se non è raggiungibile si usa una correzione a parole chiave
+- **Approfondisci**: accanto alla risposta corretta di ogni errore (ripasso e revisione finale) un bottone chiede a Gemini una spiegazione più estesa; le spiegazioni restano salvate nel browser
 
 ## Correttore (worker/)
 La chiave Gemini è un segreto del Worker (`npx wrangler secret put GEMINI_API_KEY`), mai nel sito. Deploy: `cd worker && npx wrangler deploy`.

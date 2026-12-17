@@ -295,6 +295,18 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .rv-line { font-size: 15px; font-weight: 700; margin: 4px 0; padding: 4px 12px; border-radius: 12px; }
 .rv-line.you { color: #d9435f; background: var(--ko-bg); }
 .rv-line.right { color: #239466; background: var(--ok-bg); }
+.with-explain { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.explain-btn {
+  flex: none; font: 700 12px/1 var(--round, inherit); color: var(--pink-deep); background: #fff;
+  border: 1.5px solid var(--pink); border-radius: 999px; padding: 6px 11px; cursor: pointer;
+  transition: transform .15s, background .15s;
+}
+.explain-btn:hover:not(:disabled) { background: #fff0f6; transform: translateY(-1px); }
+.explain-btn:disabled { opacity: .7; cursor: progress; }
+.explain-btn:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
+.explain-box { margin: 8px 0 4px; padding: 12px 14px; border-radius: 16px; background: #f4efff; border: 1.5px dashed var(--lilac); }
+.explain-text { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ink); white-space: pre-line; }
+.explain-note { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
 
 dialog { border: 3px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); padding: 18px 22px 22px; max-width: 360px; text-align: center; font-weight: 700; }
 dialog::backdrop { background: rgba(255, 170, 205, .45); backdrop-filter: blur(2px); }
