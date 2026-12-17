@@ -47,6 +47,11 @@ export default {
     if (!h['Access-Control-Allow-Origin'] || h['Access-Control-Allow-Origin'] !== origin) {
       return json({ error: 'origin' }, 403, h);
     }
+    if (env.LIMITER) {
+      const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+      const { success } = await env.LIMITER.limit({ key: ip });
+      if (!success) return json({ error: 'rate_limited' }, 429, h);
+    }
     if (!env.GEMINI_API_KEY) return json({ error: 'missing_key' }, 500, h);
 
     let body;
