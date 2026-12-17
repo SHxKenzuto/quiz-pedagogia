@@ -428,7 +428,7 @@
   // ---------- domande aperte: correzione automatica per concetti chiave ----------
   const OPEN_TOTAL = 10;
   // Correttore AI (Cloudflare Worker -> Gemini). Vuoto = solo correzione a parole chiave.
-  const AI_URL = '';
+  const AI_URL = 'https://quiz-pedagogia-correttore.quiz-pedagogia.workers.dev';
   const AI_TIMEOUT_MS = 20000;
   async function gradeWithAI(q, answer) {
     if (!AI_URL) throw new Error('no ai');
