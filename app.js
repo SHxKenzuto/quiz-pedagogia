@@ -8,6 +8,11 @@
   const EXAM_SECONDS = 2 * 60 * 60; // 2 ore (tempo esteso DSA)
   const LETTERS = ['A', 'B', 'C', 'D'];
   const HIST_KEY = 'pedagogia-quiz-history';
+  // Memoria errori: peso 1 = normale. Sbagliata/saltata -> 3 (poi 4, tetto).
+  // Indovinata -> il peso extra si dimezza; sotto 0,3 torna normale.
+  const WEIGHT_KEY = 'pedagogia-quiz-weights';
+  const W_WRONG = 3, W_MAX = 4, W_MIN_EXTRA = 0.3;
+  const MAX_REVIEW_PER_SESSION = 8;
   // Options referring to the others ("nessuna delle precedenti", "tutte le risposte"...) keep their original order.
   const FIXED_ORDER = /precedent|tutte le|entrambe|nessuna delle|sopra|elencat/i;
 
@@ -89,6 +94,51 @@
   function storageSet(v) {
     try { localStorage.setItem(HIST_KEY, JSON.stringify(v)); } catch { /* private mode */ }
   }
+  function getWeights() {
+    try { return JSON.parse(localStorage.getItem(WEIGHT_KEY)) || {}; } catch { return {}; }
+  }
+  function setWeights(w) {
+    try { localStorage.setItem(WEIGHT_KEY, JSON.stringify(w)); } catch { /* private mode */ }
+  }
+  function recordResult(it) {
+    if (it.recorded) return;
+    it.recorded = true;
+    const w = getWeights();
+    const id = it.q.id;
+    const cur = w[id] || 1;
+    if (it.answer === it.q.c) {
+      const extra = (cur - 1) / 2;
+      if (extra < W_MIN_EXTRA) delete w[id];
+      else w[id] = 1 + extra;
+    } else {
+      w[id] = Math.min(W_MAX, Math.max(W_WRONG, cur + 1));
+    }
+    setWeights(w);
+  }
+  // Estrazione pesata senza ripetizioni (Efraimidis–Spirakis), con tetto sulle domande da ripassare.
+  function weightedPick(list, n) {
+    const w = getWeights();
+    const keyed = list.map((q) => {
+      const wt = w[q.id] || 1;
+      return { q, boosted: wt > 1, key: Math.pow(Math.random(), 1 / wt) };
+    }).sort((a, b) => b.key - a.key);
+    const out = [];
+    let boosted = 0;
+    for (const k of keyed) {
+      if (out.length >= n) break;
+      if (k.boosted) {
+        if (boosted >= MAX_REVIEW_PER_SESSION) continue;
+        boosted++;
+      }
+      out.push(k.q);
+    }
+    return shuffle(out);
+  }
+  function reviewIds() {
+    const w = getWeights();
+    return Object.keys(w).map(Number).filter((id) => QUESTIONS[id])
+      .sort((a, b) => w[b] - w[a]);
+  }
 
   // ---------- pool / filters ----------
   function range() {
@@ -122,7 +172,7 @@
     } else {
       const p = pool();
       if (p.length < 1) return;
-      chosen = shuffle(p).slice(0, TOTAL);
+      chosen = weightedPick(p, TOTAL);
     }
     state = {
       mode,
@@ -231,6 +281,7 @@
     it.answer = origIdx;
     render();
     if (state.mode === 'train') {
+      recordResult(it);
       const ok = origIdx === it.q.c;
       mood($('mascotQuiz'), ok ? 'happy' : 'sad', pick(ok ? MSG.good : MSG.bad));
     } else {
@@ -260,6 +311,7 @@
     if (!state || state.done) return;
     state.done = true;
     clearInterval(timerId);
+    state.items.forEach(recordResult);
     const n = state.items.length;
     const correct = state.items.filter((x) => x.answer === x.q.c).length;
     const blank = state.items.filter((x) => x.answer === null).length;
@@ -341,6 +393,17 @@
     box.innerHTML = `<h3>♡ Le tue ultime prove</h3><div class="hist-list">${items}</div>`;
   }
 
+  function renderReviewBox() {
+    const ids = reviewIds();
+    const box = $('reviewBox');
+    if (!ids.length) { box.hidden = true; return; }
+    box.hidden = false;
+    $('reviewCount').textContent = ids.length === 1
+      ? '1 domanda da ripassare'
+      : `${ids.length} domande da ripassare`;
+  }
+  function refreshHome() { renderHistory(); renderReviewBox(); }
+
   // ---------- events ----------
   document.querySelectorAll('.mode-card').forEach((b) =>
     b.addEventListener('click', () => start(b.dataset.mode)));
@@ -351,7 +414,7 @@
     if (await confirmBox('Vuoi davvero uscire? Le risposte date andranno perse 🥺')) {
       clearInterval(timerId);
       state = null;
-      renderHistory();
+      refreshHome();
       show('home');
     }
   });
@@ -361,7 +424,13 @@
     start('train', ids);
     state.review = true;
   });
-  $('homeBtn').addEventListener('click', () => { renderHistory(); show('home'); });
+  $('homeBtn').addEventListener('click', () => { refreshHome(); show('home'); });
+  $('reviewStart').addEventListener('click', () => {
+    const ids = reviewIds().slice(0, TOTAL);
+    if (!ids.length) return;
+    start('train', ids);
+    state.review = true;
+  });
   $('onlyWrong').addEventListener('change', renderReview);
   ['fromLez', 'toLez'].forEach((id) => $(id).addEventListener('input', updatePoolInfo));
 
@@ -381,5 +450,5 @@
 
   mountMochi();
   updatePoolInfo();
-  renderHistory();
+  refreshHome();
 })();

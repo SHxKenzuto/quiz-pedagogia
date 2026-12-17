@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <div class="sky" aria-hidden="true">
@@ -57,6 +57,15 @@
           <span class="mode-title">Ripassa</span>
           <span class="mode-desc">Niente fretta: Mochi ti dice subito se la risposta è corretta.</span>
         </button>
+      </div>
+
+      <div class="review-box" id="reviewBox" hidden>
+        <span class="review-box-emoji" aria-hidden="true">📌</span>
+        <div class="review-box-text">
+          <strong id="reviewCount">0 domande da ripassare</strong>
+          <span>Mochi se le ricorda e te le ripropone più spesso, finché non le sai ♡</span>
+        </div>
+        <button class="btn btn-primary btn-sm" id="reviewStart">Ripassa solo queste</button>
       </div>
 
       <details class="filters">
@@ -207,7 +216,7 @@
     </svg>
   </template>
 
-  <script src="questions.js"></script>
-  <script src="app.js"></script>
+  <script src="questions.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

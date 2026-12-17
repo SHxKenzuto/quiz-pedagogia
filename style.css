@@ -145,6 +145,15 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .mode-train .mode-tag { background: #7cc6f7; }
 .mode-title { font-family: var(--round); font-size: 23px; font-weight: 600; margin-top: 4px; }
 .mode-desc { color: var(--ink-soft); font-size: 15px; font-weight: 600; }
+.review-box {
+  margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  background: #fff4d6; border: 3px solid #ffe08a; border-radius: 20px; padding: 12px 16px;
+}
+.review-box-emoji { font-size: 26px; }
+.review-box-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
+.review-box-text strong { font-family: var(--round); font-weight: 600; font-size: 17px; }
+.review-box-text span { font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.review-box .btn-primary { box-shadow: 0 3px 0 var(--pink-deep); }
 .filters { margin-top: 20px; background: var(--card); border: 3px solid var(--line); border-radius: 20px; padding: 12px 18px; }
 .filters summary { cursor: pointer; font-family: var(--round); font-weight: 600; }
 .range-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 12px; font-weight: 600; }
