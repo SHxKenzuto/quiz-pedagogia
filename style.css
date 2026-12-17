@@ -160,6 +160,11 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .mode-open .mode-tag { background: #a68bf0; }
 
 /* Open questions */
+.qopen-hint { margin: 0 0 8px; font-weight: 700; color: var(--ink-soft); font-size: 14px; }
+.qopen-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.grading { font-family: var(--round); font-weight: 600; font-size: 19px; color: var(--pink-deep); margin: 10px 0 6px; }
+.points-info { font-size: 13px; font-weight: 700; color: var(--ink-soft); margin: -10px 0 16px; }
+.rv .ocheck { margin-top: 8px; }
 .oanswer {
   width: 100%; font: inherit; font-weight: 600; color: var(--ink); background: #fff;
   border: 3px solid var(--line); border-radius: 20px; padding: 12px 14px; resize: vertical; min-height: 130px;
@@ -252,6 +257,9 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .cell.answered { background: var(--pink); border-color: var(--pink-deep); color: #fff; }
 .cell.good { background: var(--ok); border-color: #2fa274; color: #fff; }
 .cell.bad { background: var(--ko); border-color: #e9506f; color: #fff; }
+.cell.open { border-style: dashed; border-color: var(--lilac); }
+.cell.open::after { content: "✎"; font-size: 9px; margin-left: 1px; vertical-align: super; }
+.cell.mid { background: var(--gold); border-color: #e0ab2e; color: #fff; }
 .cell.current { outline: 3px dashed var(--lilac); outline-offset: 2px; }
 .submit-row { display: flex; justify-content: flex-end; margin-top: 18px; }
 

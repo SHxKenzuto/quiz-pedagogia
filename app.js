@@ -150,6 +150,12 @@
   const closedMem = makeMemory('pedagogia-quiz-weights', 'pedagogia-quiz-pending');
   function recordResult(it) {
     if (it.recorded) return;
+    if (it.kind === 'o') {
+      if (!it.result) return;
+      it.recorded = true;
+      openMem.record(it.q.id, it.result.cls === 'good');
+      return;
+    }
     it.recorded = true;
     closedMem.record(it.q.id, it.answer === it.q.c);
   }
@@ -175,29 +181,58 @@
   }
 
   // ---------- session ----------
+  // Ogni quiz: 25 domande, di cui OPEN_MIN..OPEN_MAX aperte (in fondo). Totale sempre 30:
+  // ogni aperta vale da 0 a 2 punti, le chiuse si dividono i punti rimanenti.
+  const OPEN_MIN = 3, OPEN_MAX = 5, OPEN_POINTS = 2;
   function buildItem(q) {
     const idx = [0, 1, 2, 3];
     const order = q.o.some((o) => FIXED_ORDER.test(o)) ? idx : shuffle(idx);
-    return { q, order, answer: null };
+    return { kind: 'c', q, order, answer: null };
+  }
+  const buildOpenItem = (q) => ({ kind: 'o', q, answer: '', result: null });
+  const isAnswered = (x) => (x.kind === 'o' ? x.answer.trim() !== '' || !!x.result : x.answer !== null);
+  const isGood = (x) => (x.kind === 'o' ? !!x.result && x.result.cls === 'good' : x.answer === x.q.c);
+  function pointValues(items) {
+    const k = items.filter((x) => x.kind === 'o').length;
+    const c = items.length - k;
+    if (!c) return { open: MAX_VOTE / k, closed: 0 };
+    let open = k ? OPEN_POINTS : 0;
+    if (k * open >= MAX_VOTE) open = MAX_VOTE / items.length; // solo nei ripassi con tante aperte
+    return { open, closed: (MAX_VOTE - k * open) / c };
+  }
+  // punti di una risposta aperta: arrotondati al mezzo punto
+  function openPoints(result, max) {
+    if (!result) return 0;
+    const s = result.ai ? result.score : Math.min(1, result.score / 0.6);
+    return Math.round(s * max * 2) / 2;
   }
 
-  function start(mode, fromIds) {
-    let chosen;
-    if (fromIds) {
-      chosen = shuffle(fromIds.map((id) => ({ ...QUESTIONS[id], id })));
+  // ids = { c: [...], o: [...] } per i ripassi; senza ids si genera un quiz nuovo
+  function start(mode, ids) {
+    let closed, opens;
+    if (ids) {
+      closed = shuffle((ids.c || []).map((id) => ({ ...QUESTIONS[id], id })));
+      opens = shuffle((ids.o || []).map((id) => ({ ...OPEN_QUESTIONS[id], id })));
+      if (!closed.length && !opens.length) return;
     } else {
+      const op = openPool();
+      const k = Math.min(op.length, OPEN_MIN + Math.floor(Math.random() * (OPEN_MAX - OPEN_MIN + 1)));
+      opens = openMem.pick(op, k, 2);
       const p = pool();
-      if (p.length < 1) return;
-      chosen = weightedPick(p, TOTAL);
+      if (p.length < 1 && !opens.length) return;
+      closed = weightedPick(p, TOTAL - opens.length);
     }
+    ostate = null;
     state = {
       mode,
-      items: chosen.map(buildItem),
+      items: [...closed.map(buildItem), ...opens.map(buildOpenItem)],
       cur: 0,
       startedAt: Date.now(),
       remaining: EXAM_SECONDS,
       done: false,
+      review: !!ids,
     };
+    state.points = pointValues(state.items);
     buildGrid();
     render();
     show('quiz');
@@ -223,68 +258,115 @@
   function buildGrid() {
     const g = $('qgrid');
     g.innerHTML = '';
-    state.items.forEach((_, i) => {
+    state.items.forEach((x, i) => {
       const b = document.createElement('button');
       b.className = 'cell';
       b.textContent = i + 1;
-      b.setAttribute('aria-label', 'Vai alla domanda ' + (i + 1));
+      b.setAttribute('aria-label', 'Vai alla domanda ' + (i + 1) + (x.kind === 'o' ? ' (aperta)' : ''));
       b.addEventListener('click', () => go(i));
       g.appendChild(b);
     });
+  }
+
+  // blocco con l'esito di una risposta aperta (usato nel ripasso e nella revisione finale)
+  function openResultBlock(x, max) {
+    const r = x.result;
+    const wrap = document.createElement('div');
+    wrap.className = 'ocheck';
+    const pts = openPoints(r, max);
+    const pct = Math.round(r.score * 100);
+    wrap.innerHTML = `<div class="oscore"><span class="oscore-label ${r.cls}"></span><div class="meter"><div class="meter-bar ${r.cls}" style="width:${r.ai ? pct : Math.min(100, Math.round(r.score / 0.6 * 100))}%"></div></div><span class="oscore-pct"></span></div>`;
+    wrap.querySelector('.oscore-label').textContent = r.cls === 'good' ? '✓ Corretta' : r.cls === 'mid' ? '~ Parziale' : '✕ Da rivedere';
+    wrap.querySelector('.oscore-pct').textContent = `${fmtVote(pts)}/${fmtVote(max)} punti`;
+    if (r.feedback) {
+      const f = document.createElement('p'); f.className = 'ofeedback'; f.textContent = r.feedback; wrap.appendChild(f);
+    }
+    const t = document.createElement('p'); t.className = 'omodel-title'; t.textContent = 'Risposta di riferimento'; wrap.appendChild(t);
+    const m = document.createElement('p'); m.className = 'omodel';
+    if (r.ai) m.textContent = x.q.a; else m.innerHTML = highlightModel(x.q.a, r.concepts || []);
+    wrap.appendChild(m);
+    const miss = document.createElement('p'); miss.className = 'omissing';
+    const list = r.ai ? r.missing : (r.concepts || []).filter((c) => !c.hit).map((c) => c.raw);
+    miss.textContent = list.length ? (r.ai ? 'Da aggiungere o correggere: ' + list.join(' · ') : 'Concetti che mancano: ' + list.join(', ')) : (r.skipped ? '' : 'Non manca niente di importante! ✨');
+    wrap.appendChild(miss);
+    const src = document.createElement('p'); src.className = 'osource';
+    src.textContent = r.skipped ? '' : r.ai ? '✨ Corretta da Gemini' : '⚡ Correzione rapida a parole chiave' + (AI_URL ? ' (Gemini non disponibile ora)' : '');
+    wrap.appendChild(src);
+    return wrap;
   }
 
   function render() {
     const n = state.items.length;
     const it = state.items[state.cur];
     const train = state.mode === 'train';
-    const locked = train && it.answer !== null;
+    const isOpen = it.kind === 'o';
+    const locked = train && (isOpen ? !!it.result : it.answer !== null);
 
     $('qNum').textContent = `Domanda ${state.cur + 1} di ${n}`;
-    $('qLez').textContent = 'Lezione ' + it.q.l;
+    $('qLez').textContent = (isOpen ? `✎ Aperta · ${fmtVote(state.points.open)} punti · ` : '') + 'Lezione ' + it.q.l;
     $('qText').textContent = it.q.q;
 
     const ol = $('options');
     ol.innerHTML = '';
-    it.order.forEach((origIdx, pos) => {
-      const li = document.createElement('li');
-      const b = document.createElement('button');
-      b.className = 'opt';
-      b.innerHTML = `<span class="key">${LETTERS[pos]}</span><span class="txt"></span>`;
-      b.querySelector('.txt').textContent = it.q.o[origIdx];
-      if (it.answer === origIdx) b.classList.add('selected');
-      if (locked) {
-        b.disabled = true;
-        if (origIdx === it.q.c) b.classList.add('correct');
-        else if (origIdx === it.answer) b.classList.add('wrong');
-      }
-      b.addEventListener('click', () => choose(origIdx));
-      li.appendChild(b);
-      ol.appendChild(li);
-    });
-
+    ol.hidden = isOpen;
+    $('qOpenBox').hidden = !isOpen;
     const fb = $('feedback');
-    if (locked) {
-      const ok = it.answer === it.q.c;
-      fb.hidden = false;
-      fb.className = 'feedback ' + (ok ? 'ok' : 'ko');
-      fb.textContent = ok ? '✓ Risposta giusta!' : '✕ Ops! Quella giusta è in verde ♡';
+    fb.hidden = true;
+
+    if (isOpen) {
+      const ta = $('qAnswer');
+      ta.value = it.answer;
+      ta.readOnly = locked || state.done;
+      $('qOpenHint').textContent = train
+        ? 'Scrivi la risposta con parole tue, poi premi Correggi.'
+        : 'Scrivi la risposta con parole tue: Mochi la corregge alla consegna ♡';
+      $('qCorrect').hidden = !train || locked;
+      $('qSkipOpen').hidden = !train || locked;
+      const res = $('qOpenResult');
+      res.innerHTML = '';
+      if (locked) res.appendChild(openResultBlock(it, state.points.open));
     } else {
-      fb.hidden = true;
+      it.order.forEach((origIdx, pos) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.innerHTML = `<span class="key">${LETTERS[pos]}</span><span class="txt"></span>`;
+        b.querySelector('.txt').textContent = it.q.o[origIdx];
+        if (it.answer === origIdx) b.classList.add('selected');
+        if (locked) {
+          b.disabled = true;
+          if (origIdx === it.q.c) b.classList.add('correct');
+          else if (origIdx === it.answer) b.classList.add('wrong');
+        }
+        b.addEventListener('click', () => choose(origIdx));
+        li.appendChild(b);
+        ol.appendChild(li);
+      });
+      if (locked) {
+        const ok = it.answer === it.q.c;
+        fb.hidden = false;
+        fb.className = 'feedback ' + (ok ? 'ok' : 'ko');
+        fb.textContent = ok ? '✓ Risposta giusta!' : '✕ Ops! Quella giusta è in verde ♡';
+      }
     }
 
-    if (!locked && it.answer === null) mood($('mascotQuiz'), 'think', pick(MSG.think));
+    if (!locked && !isAnswered(it) && !state.grading) mood($('mascotQuiz'), 'think', isOpen ? pick(['Scrivi tutto quello che ti viene in mente ♡', 'Con parole tue, va benissimo ✨']) : pick(MSG.think));
     $('prevBtn').disabled = state.cur === 0;
     $('nextBtn').disabled = state.cur === n - 1;
+    updateProgress();
+  }
 
-    const answered = state.items.filter((x) => x.answer !== null).length;
+  function updateProgress() {
+    const n = state.items.length;
+    const train = state.mode === 'train';
+    const answered = state.items.filter(isAnswered).length;
     $('answeredCount').textContent = `${answered}/${n} risposte`;
     $('progressBar').style.width = (answered / n) * 100 + '%';
-
     [...$('qgrid').children].forEach((c, i) => {
       const x = state.items[i];
-      c.className = 'cell';
-      if (x.answer !== null) {
-        if (train) c.classList.add(x.answer === x.q.c ? 'good' : 'bad');
+      c.className = 'cell' + (x.kind === 'o' ? ' open' : '');
+      if (isAnswered(x)) {
+        if (train && (x.kind === 'c' || x.result)) c.classList.add(isGood(x) ? 'good' : (x.kind === 'o' && x.result.cls === 'mid' ? 'mid' : 'bad'));
         else c.classList.add('answered');
       }
       if (i === state.cur) c.classList.add('current');
@@ -293,6 +375,7 @@
 
   function choose(origIdx) {
     const it = state.items[state.cur];
+    if (it.kind !== 'c') return;
     if (state.mode === 'train' && it.answer !== null) return;
     it.answer = origIdx;
     render();
@@ -308,56 +391,101 @@
     }
   }
 
+  async function correctOpenInQuiz(skip) {
+    const it = state.items[state.cur];
+    if (it.kind !== 'o' || it.result) return;
+    if (!skip && !$('qAnswer').value.trim()) { mood($('mascotQuiz'), 'think', 'Scrivi qualcosa, anche poche parole ♡'); return; }
+    const session = state;
+    it.answer = skip ? '' : $('qAnswer').value.trim();
+    $('qCorrect').disabled = true; $('qSkipOpen').disabled = true;
+    $('qCorrect').textContent = 'Mochi sta correggendo…';
+    if (!skip) mood($('mascotQuiz'), 'think', 'Fammi leggere con calma… ♡');
+    const result = await gradeAnswer(it.q, it.answer, skip);
+    $('qCorrect').disabled = false; $('qSkipOpen').disabled = false;
+    $('qCorrect').textContent = 'Correggi ✨';
+    if (state !== session || it.result) return;
+    it.result = result;
+    recordResult(it);
+    mood($('mascotQuiz'), result.cls === 'good' ? 'happy' : result.cls === 'mid' ? 'think' : 'sad', pick(OMSG[result.cls]));
+    if (session.items[session.cur] === it) render(); else updateProgress();
+  }
+
   function go(i) {
     if (!state || i < 0 || i >= state.items.length) return;
     state.cur = i;
     render();
+    window.scrollTo(0, 0);
   }
 
   // ---------- finish ----------
   async function submit() {
-    const blanks = state.items.filter((x) => x.answer === null).length;
+    const blanks = state.items.filter((x) => !isAnswered(x)).length;
     const msg = blanks
       ? `Hai ancora ${blanks} domand${blanks === 1 ? 'a' : 'e'} senza risposta: conteranno come errori. Consegno lo stesso?`
       : 'Hai risposto a tutto! Consegniamo? ✨';
     if (await confirmBox(msg)) finish(false);
   }
 
-  function finish(timeout) {
+  async function finish(timeout) {
     if (!state || state.done) return;
+    const session = state;
     state.done = true;
     clearInterval(timerId);
-    state.items.forEach(recordResult);
-    const n = state.items.length;
-    const correct = state.items.filter((x) => x.answer === x.q.c).length;
-    const blank = state.items.filter((x) => x.answer === null).length;
-    const wrong = n - correct - blank;
     const elapsed = Math.min((Date.now() - state.startedAt) / 1000, state.mode === 'exam' ? EXAM_SECONDS : Infinity);
-    const full = n === TOTAL;
-    const vote = (correct / n) * MAX_VOTE;
-    const threshold = Math.ceil((PASS / MAX_VOTE) * n - 1e-9); // 15 su 25
-    const passed = correct >= threshold;
 
-    const v = $('verdict');
-    v.className = 'verdict ' + (passed ? 'pass' : 'fail');
+    // correggo le aperte non ancora corrette (in esame: tutte)
+    const toGrade = state.items.filter((x) => x.kind === 'o' && !x.result);
+    if (toGrade.length) {
+      state.grading = true;
+      $('grading').hidden = false;
+      $('verdictBody').hidden = true;
+      $('reviewWrap').hidden = true;
+      show('result');
+      mood($('mascotResult'), 'think');
+      await Promise.all(toGrade.map(async (x) => {
+        x.result = await gradeAnswer(x.q, x.answer.trim(), !x.answer.trim());
+      }));
+      if (state !== session) return;
+      state.grading = false;
+    }
+    $('grading').hidden = true;
+    $('verdictBody').hidden = false;
+    $('reviewWrap').hidden = false;
+    state.items.forEach(recordResult);
+
+    const P = state.points;
+    const closedItems = state.items.filter((x) => x.kind === 'c');
+    const openItems = state.items.filter((x) => x.kind === 'o');
+    const correct = closedItems.filter((x) => x.answer === x.q.c).length;
+    const blank = state.items.filter((x) => !isAnswered(x)).length;
+    const openPts = openItems.reduce((s, x) => s + openPoints(x.result, P.open), 0);
+    const vote = Math.min(MAX_VOTE, correct * P.closed + openPts);
+    const voteR = Math.round(vote * 10) / 10;
+    const passed = voteR >= PASS;
+    const full = state.items.length === TOTAL;
+
+    $('verdict').className = 'verdict ' + (passed ? 'pass' : 'fail');
     $('verdictLabel').textContent = passed ? '👑 Superato! 👑' : 'Non ancora… ♡';
     $('mascotResult').dataset.mood = passed ? 'cheer' : 'sad';
     $('scoreNum').textContent = fmtVote(vote);
     document.querySelector('.verdict-score .of').textContent = '/30';
-    const miss = threshold - correct;
+    const miss = Math.max(0, PASS - voteR);
     const note = passed
-      ? (correct === n ? `${correct} giuste su ${n}: tutte!! Sei una vera principessa della pedagogia ✨` : `${correct} giuste su ${n}, ne servivano ${threshold}: sei stata bravissima! ✨`)
-      : `${correct} giuste su ${n}: ne servivano ${threshold} per il 18, te ne manca${miss === 1 ? '' : 'no'} solo ${miss}. Mochi crede in te ♡`;
+      ? (voteR >= MAX_VOTE ? 'Punteggio pieno!! Sei una vera principessa della pedagogia ✨' : 'Ne servivano 18: sei stata bravissima! ✨')
+      : `Per il 18 ti manca${miss <= 1 ? '' : 'no'} solo ${fmtVote(miss)} punt${miss === 1 ? 'o' : 'i'}. Mochi crede in te ♡`;
     $('verdictNote').textContent = (timeout ? 'Tempo scaduto! ' : '') + note;
-    $('stCorrect').textContent = correct;
-    $('stWrong').textContent = wrong;
+    $('stCorrect').textContent = `${correct}/${closedItems.length}`;
+    $('stOpen').textContent = openItems.length ? `${fmtVote(openPts)}/${fmtVote(openItems.length * P.open)}` : '—';
     $('stBlank').textContent = blank;
     $('stTime').textContent = fmtTime(elapsed);
-    $('retryWrongBtn').disabled = correct === n;
+    $('stPointsInfo').textContent = openItems.length
+      ? `Ogni crocetta vale ${(Math.round(P.closed * 100) / 100).toLocaleString('it-IT')} punti, ogni aperta fino a ${fmtVote(P.open)}.`
+      : '';
+    $('retryWrongBtn').disabled = state.items.every(isGood);
 
     if (full && !state.review) {
       const h = storageGet();
-      h.unshift({ d: Date.now(), s: correct, v: Math.round(vote * 10) / 10, p: passed, m: state.mode });
+      h.unshift({ d: Date.now(), s: correct, v: voteR, p: passed, m: state.mode });
       storageSet(h.slice(0, 12));
     }
     renderReview();
@@ -370,25 +498,33 @@
     const box = $('review');
     box.innerHTML = '';
     state.items.forEach((x, i) => {
-      const ok = x.answer === x.q.c;
+      const ok = isGood(x);
       if (only && ok) return;
       const d = document.createElement('div');
-      d.className = 'rv ' + (ok ? 'good' : x.answer === null ? '' : 'bad');
+      d.className = 'rv ' + (ok ? 'good' : !isAnswered(x) ? '' : 'bad');
       const q = document.createElement('p');
       q.className = 'rv-q';
-      q.innerHTML = `<small>${i + 1}. · Lez. ${x.q.l}</small>`;
+      q.innerHTML = `<small>${i + 1}. · Lez. ${x.q.l}${x.kind === 'o' ? ' · aperta' : ''}</small>`;
       q.appendChild(document.createTextNode(x.q.q));
       d.appendChild(q);
-      if (!ok) {
-        const you = document.createElement('p');
-        you.className = 'rv-line you';
-        you.textContent = x.answer === null ? '✕ Nessuna risposta' : '✕ ' + x.q.o[x.answer];
-        d.appendChild(you);
+      if (x.kind === 'o') {
+        const y = document.createElement('p');
+        y.className = 'rv-yours';
+        y.textContent = x.answer.trim() ? 'La tua: ' + x.answer.trim() : 'Nessuna risposta';
+        d.appendChild(y);
+        if (x.result) d.appendChild(openResultBlock(x, state.points.open));
+      } else {
+        if (!ok) {
+          const you = document.createElement('p');
+          you.className = 'rv-line you';
+          you.textContent = x.answer === null ? '✕ Nessuna risposta' : '✕ ' + x.q.o[x.answer];
+          d.appendChild(you);
+        }
+        const right = document.createElement('p');
+        right.className = 'rv-line right';
+        right.textContent = '✓ ' + x.q.o[x.q.c];
+        d.appendChild(right);
       }
-      const right = document.createElement('p');
-      right.className = 'rv-line right';
-      right.textContent = '✓ ' + x.q.o[x.q.c];
-      d.appendChild(right);
       box.appendChild(d);
     });
     if (!box.children.length) {
@@ -446,6 +582,18 @@
       if (typeof r.score !== 'number') throw new Error('ai bad');
       return r;
     } finally { clearTimeout(t); }
+  }
+  // correzione di una risposta aperta: Gemini se disponibile, altrimenti parole chiave
+  async function gradeAnswer(q, answer, skip) {
+    if (!skip && answer && AI_URL) {
+      try {
+        const r = await gradeWithAI(q, answer);
+        const cls = r.verdict === 'corretta' ? 'good' : r.verdict === 'parziale' ? 'mid' : 'bad';
+        return { ai: true, score: r.score / 100, cls, feedback: r.feedback, missing: r.missing || [] };
+      } catch { /* riserva sotto */ }
+    }
+    const g = gradeOpen(q.a, skip ? '' : answer);
+    return { ...g, ai: false, skipped: skip || !answer, cls: g.score >= OPEN_PASS ? 'good' : g.score >= OPEN_MID ? 'mid' : 'bad' };
   }
   const OPEN_PASS = 0.4;   // >= 40% dei concetti chiave: risposta valida
   const OPEN_MID = 0.2;    // 20-40%: parziale
@@ -570,25 +718,16 @@
     const it = ostate.items[ostate.cur];
     const session = ostate;
     it.answer = skip ? '' : $('oAnswer').value.trim();
-    let result;
-    if (!skip && AI_URL) {
-      $('oSubmit').disabled = true; $('oSkip').disabled = true;
+    $('oSubmit').disabled = true; $('oSkip').disabled = true;
+    if (!skip) {
       $('oSubmit').textContent = 'Mochi sta correggendo…';
       mood($('mascotOpen'), 'think');
       $('oBubble').textContent = 'Fammi leggere con calma… ♡';
-      try {
-        const r = await gradeWithAI(it.q, it.answer);
-        const cls = r.verdict === 'corretta' ? 'good' : r.verdict === 'parziale' ? 'mid' : 'bad';
-        result = { ai: true, score: r.score / 100, cls, feedback: r.feedback, missing: r.missing || [] };
-      } catch { /* si passa alla correzione a parole chiave */ }
-      $('oSubmit').disabled = false; $('oSkip').disabled = false;
-      $('oSubmit').textContent = 'Correggi ✨';
-      if (ostate !== session) return; // è uscita nel frattempo
     }
-    if (!result) {
-      const g = gradeOpen(it.q.a, it.answer);
-      result = { ...g, ai: false, skipped: skip, cls: g.score >= OPEN_PASS ? 'good' : g.score >= OPEN_MID ? 'mid' : 'bad' };
-    }
+    const result = await gradeAnswer(it.q, it.answer, skip);
+    $('oSubmit').disabled = false; $('oSkip').disabled = false;
+    $('oSubmit').textContent = 'Correggi ✨';
+    if (ostate !== session) return; // è uscita nel frattempo
     it.result = result;
     const ok = result.cls === 'good';
     openMem.record(it.q.id, ok);
@@ -663,24 +802,30 @@
       show('home');
     }
   });
-  $('againBtn').addEventListener('click', () => start(state.mode));
+  $('againBtn').addEventListener('click', () => start(state.review ? 'train' : state.mode));
+  $('qCorrect').addEventListener('click', () => correctOpenInQuiz(false));
+  $('qSkipOpen').addEventListener('click', () => correctOpenInQuiz(true));
+  $('qAnswer').addEventListener('input', () => {
+    if (!state || state.done) return;
+    const it = state.items[state.cur];
+    if (it.kind === 'o' && !it.result) { it.answer = $('qAnswer').value; updateProgress(); }
+  });
   $('retryWrongBtn').addEventListener('click', () => {
-    const ids = state.items.filter((x) => x.answer !== x.q.c).map((x) => x.q.id);
-    start('train', ids);
-    state.review = true;
+    const wrong = state.items.filter((x) => !isGood(x));
+    start('train', { c: wrong.filter((x) => x.kind === 'c').map((x) => x.q.id), o: wrong.filter((x) => x.kind === 'o').map((x) => x.q.id) });
   });
   $('homeBtn').addEventListener('click', () => { refreshHome(); show('home'); });
   $('reviewStart').addEventListener('click', () => {
     const ids = reviewIds().slice(0, TOTAL);
     if (!ids.length) return;
-    start('train', ids);
-    state.review = true;
+    start('train', { c: ids });
   });
   $('onlyWrong').addEventListener('change', renderReview);
   ['fromLez', 'toLez'].forEach((id) => $(id).addEventListener('input', updatePoolInfo));
 
   document.addEventListener('keydown', (e) => {
-    if (!state || state.done || screens.quiz.hidden || e.target.tagName === 'INPUT') return;
+    if (!state || state.done || screens.quiz.hidden || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    if (state.items[state.cur].kind !== 'c' && e.key.length === 1) return;
     if ($('confirmDlg').open) return;
     const k = e.key.toUpperCase();
     const pos = ['1', '2', '3', '4'].indexOf(k) >= 0 ? Number(k) - 1 : LETTERS.indexOf(k);
@@ -690,7 +835,7 @@
   });
 
   window.addEventListener('beforeunload', (e) => {
-    if (state && !state.done && state.items.some((x) => x.answer !== null)) e.preventDefault();
+    if (state && !state.done && state.items.some(isAnswered)) e.preventDefault();
   });
 
   mountMochi();

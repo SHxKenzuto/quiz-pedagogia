@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <div class="sky" aria-hidden="true">
@@ -40,7 +40,7 @@
         <div class="hero-text">
           <p class="eyebrow">✿ 285 domande a crocette + 294 aperte ✿</p>
           <h1>Ciao piccoletta!</h1>
-          <p class="lead">Io sono <strong>Mochi</strong> e oggi ripassiamo insieme ♡<br>Ti faccio 25 domandine: con <strong>15 risposte giuste</strong> l'esame è tuo!</p>
+          <p class="lead">Io sono <strong>Mochi</strong> e oggi ripassiamo insieme ♡<br>Ti faccio 25 domandine, di cui almeno 3 aperte: con <strong>18/30</strong> l'esame è tuo!</p>
         </div>
       </div>
 
@@ -105,6 +105,15 @@
         </div>
         <h2 class="qtext" id="qText"></h2>
         <ol class="options" id="options"></ol>
+        <div class="qopen" id="qOpenBox" hidden>
+          <p class="qopen-hint" id="qOpenHint"></p>
+          <textarea id="qAnswer" class="oanswer" rows="6" placeholder="Scrivi qui la tua risposta…"></textarea>
+          <div class="qopen-actions">
+            <button class="btn btn-ghost btn-sm" id="qSkipOpen">Non la so</button>
+            <button class="btn btn-primary btn-sm" id="qCorrect">Correggi ✨</button>
+          </div>
+          <div id="qOpenResult"></div>
+        </div>
         <p class="feedback" id="feedback" hidden></p>
       </article>
 
@@ -180,27 +189,33 @@
     <section class="screen" id="result" hidden>
       <div class="verdict" id="verdict">
         <div class="verdict-mascot mascot-slot" data-mood="happy" id="mascotResult"></div>
+        <p class="grading" id="grading" hidden>Mochi sta correggendo le domande aperte… ♡<br><span class="muted">ci vuole qualche secondo</span></p>
+        <div id="verdictBody">
         <p class="verdict-label" id="verdictLabel"></p>
         <p class="verdict-score"><span id="scoreNum">0</span><span class="of">/30</span></p>
         <p class="verdict-note" id="verdictNote"></p>
         <div class="verdict-stats">
-          <div><strong id="stCorrect">0</strong><span>giuste</span></div>
-          <div><strong id="stWrong">0</strong><span>sbagliate</span></div>
+          <div><strong id="stCorrect">0</strong><span>crocette giuste</span></div>
+          <div><strong id="stOpen">0</strong><span>punti aperte</span></div>
           <div><strong id="stBlank">0</strong><span>saltate</span></div>
           <div><strong id="stTime">—</strong><span>tempo</span></div>
         </div>
+        <p class="points-info" id="stPointsInfo"></p>
         <div class="verdict-actions">
           <button class="btn btn-primary" id="againBtn">Riproviamo ✨</button>
           <button class="btn btn-ghost" id="retryWrongBtn">Ripassa gli errori</button>
           <button class="btn btn-ghost" id="homeBtn">Home</button>
         </div>
+        </div>
       </div>
 
+      <div id="reviewWrap">
       <div class="review-head">
         <h3>Rivediamole insieme</h3>
         <label class="toggle"><input type="checkbox" id="onlyWrong" checked> Solo errori e saltate</label>
       </div>
       <div class="review" id="review"></div>
+      </div>
     </section>
   </main>
 
@@ -275,8 +290,8 @@
     </svg>
   </template>
 
-  <script src="questions.js?v=13"></script>
-  <script src="open-questions.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="questions.js?v=16"></script>
+  <script src="open-questions.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
