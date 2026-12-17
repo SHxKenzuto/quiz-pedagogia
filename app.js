@@ -791,7 +791,7 @@
       $('oModel').textContent = it.q.a;
       $('oMissing').textContent = r.missing.length ? 'Da aggiungere o correggere: ' + r.missing.join(' · ') : 'Non manca niente di importante! ✨';
     } else {
-      $('oModelHint').textContent = '(in verde i concetti che hai centrato)';
+      $('oModelHint').textContent = '(in verde i concetti che hai centrato, in rosa quelli da aggiungere)';
       $('oModel').innerHTML = highlightModel(it.q.a, r.concepts);
       const missing = r.concepts.filter((c) => !c.hit).map((c) => c.raw);
       $('oMissing').textContent = missing.length ? 'Concetti che mancano: ' + missing.join(', ') : 'Hai toccato tutti i concetti chiave! ✨';

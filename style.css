@@ -188,7 +188,7 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; f
 .omodel-title { font-weight: 800; margin: 14px 0 6px; }
 .omodel { margin: 0; padding: 12px 14px; background: #fff; border: 2px dashed var(--line); border-radius: 16px; font-weight: 600; }
 .omodel .hit { background: var(--ok-bg); color: #1f7a4d; border-radius: 6px; padding: 0 3px; }
-.omodel .miss { text-decoration: underline wavy var(--ko); text-underline-offset: 3px; }
+.omodel .miss { background: #ffe1ef; color: #c2307a; border-radius: 6px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .omissing { font-size: 14px; font-weight: 700; color: var(--ink-soft); margin: 8px 0 0; }
 .rv-model { font-size: 15px; font-weight: 600; margin: 6px 0 0; padding: 6px 12px; border-radius: 12px; background: var(--ok-bg); color: #1f6b47; }
 .rv-yours { font-size: 14px; font-weight: 600; margin: 4px 0 0; padding: 6px 12px; border-radius: 12px; background: var(--pink-soft); }
